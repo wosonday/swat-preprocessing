@@ -12,7 +12,7 @@ SWAT+ Editor, TauDEM, WhiteboxTools, SWAT+ Toolbox, PEST or any calibration work
 
 Full guides: **[docs/USER_GUIDE_VI.md](docs/USER_GUIDE_VI.md)** (Vietnamese, step by step, every YAML
 option) · **[docs/LEARNING_GUIDE_VI.md](docs/LEARNING_GUIDE_VI.md)** (Vietnamese, how the code fits together, with
-runnable examples in [docs/learning/](docs/learning/)) · [examples/config_full.yaml](examples/config_full.yaml) (annotated template) ·
+runnable examples in [docs/learning/](docs/learning/README.md)) · [examples/config_full.yaml](examples/config_full.yaml) (annotated template) ·
 [docs/WEATHER_OUTPUT.md](docs/WEATHER_OUTPUT.md) · [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md) ·
 [TESTING_GUIDE.md](TESTING_GUIDE.md) · [docs/INSTALL.md](docs/INSTALL.md) (team install, Vietnamese) ·
 [docs/RELEASING.md](docs/RELEASING.md) · [CHANGELOG.md](CHANGELOG.md).
@@ -308,7 +308,7 @@ uv build                          # sdist and wheel
 
 New to the code? Start with [docs/LEARNING_GUIDE_VI.md](docs/LEARNING_GUIDE_VI.md): core libraries, how the CLI,
 API and web app reach the same processors, how the form is generated from the Pydantic models, how the map is built
-and what makes it fast, with measured numbers and runnable scripts in [docs/learning/](docs/learning/).
+and what makes it fast, with measured numbers and runnable scripts in [docs/learning/](docs/learning/README.md).
 
 The web app lives in `app/` and depends one way on the core: `pages` -> `ui` -> `services` -> `swatprep`.
 `app/services` never imports Streamlit and holds the tested logic. Every config field must have a

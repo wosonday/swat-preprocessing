@@ -12,7 +12,7 @@ QSWAT+, SWAT+ Editor, TauDEM, WhiteboxTools, SWAT+ Toolbox, PEST hay quy trình 
 
 Tài liệu chi tiết: **[docs/USER_GUIDE_VI.md](docs/USER_GUIDE_VI.md)** (hướng dẫn từng bước, mọi tham số YAML)
 · **[docs/LEARNING_GUIDE_VI.md](docs/LEARNING_GUIDE_VI.md)** (tài liệu học: mã kết nối với nhau ra sao, kèm mã mẫu
-chạy được trong [docs/learning/](docs/learning/)) · [examples/config_full.yaml](examples/config_full.yaml) (file mẫu có chú thích) ·
+chạy được trong [docs/learning/](docs/learning/README.md)) · [examples/config_full.yaml](examples/config_full.yaml) (file mẫu có chú thích) ·
 [docs/WEATHER_OUTPUT.md](docs/WEATHER_OUTPUT.md) · [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md) ·
 [TESTING_GUIDE.md](TESTING_GUIDE.md) · [docs/INSTALL.md](docs/INSTALL.md) (cài đặt cho nhóm) ·
 [docs/RELEASING.md](docs/RELEASING.md) · [CHANGELOG.md](CHANGELOG.md).
@@ -301,7 +301,7 @@ uv build                          # sdist và wheel
 
 Mới làm quen với mã nguồn? Bắt đầu từ [docs/LEARNING_GUIDE_VI.md](docs/LEARNING_GUIDE_VI.md): thư viện lõi, cách CLI,
 API và web app cùng gọi các processor, cách form được sinh từ model Pydantic, cách dựng bản đồ và làm nó nhanh, kèm
-số đo và script chạy được trong [docs/learning/](docs/learning/).
+số đo và script chạy được trong [docs/learning/](docs/learning/README.md).
 
 Giao diện web nằm trong `app/` và phụ thuộc một chiều vào lõi: `pages` -> `ui` -> `services` -> `swatprep`.
 `app/services` không import Streamlit và chứa phần logic có test. Mọi trường cấu hình phải có `description`

@@ -28,11 +28,20 @@ env/
 .vscode/
 
 # Local agent/tooling state
-.agents/
 .codex/
+.claude/
+.wt/
 .*/
 !.github/
 !.streamlit/
+!.agents/
+!.opencode/
+!.ua/
+.agents/.runtime/
+.agents/handoff/
+.agents/locks/
+.ua/intermediate/
+.ua/diff-overlay.json
 # Example outputs
 examples/output/
 

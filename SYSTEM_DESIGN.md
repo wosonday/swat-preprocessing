@@ -1,7 +1,7 @@
 # swatprep - System Design Document
 
-**Version:** 0.2 (reviewed design)  
-**Date:** 2026-06-18  
+**Version:** 0.2 (reviewed design)
+**Date:** 2026-06-18
 **Scope:** Small Python library + CLI that prepares raw DEM, land-use, soil, weather, and streamflow data for SWAT Classic / SWAT+ workflows without replacing QSWAT+ or SWAT+ Editor.
 
 ---

@@ -13,7 +13,7 @@ bằng `tests/test_weather_missing_semantics.py` (ví dụ số ở mục 5 chí
 5. [Ví dụ tính tay từng bước](#5-ví-dụ-tính-tay-từng-bước)
 6. [Các tham số của `weather.fill`](#6-các-tham-số-của-weatherfill)
 7. [File kết quả của `fill`](#7-file-kết-quả-của-fill)
-8. [Quy trình hai bước và cách khai báo](#8-quy-trình-hai-bước-và-cách-khai-báo)
+8. [Quy trình hai bước và cách khai báo](#8-quy-trình-điền-rồi-build-hai-cách-khai-báo)
 9. [Những chỗ hay nhầm (hỏi đáp)](#9-những-chỗ-hay-nhầm-hỏi-đáp)
 10. [Tài liệu tham khảo](#10-tài-liệu-tham-khảo)
 

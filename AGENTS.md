@@ -192,11 +192,12 @@ Run these before claiming work is complete:
 ```bash
 uv sync --extra geo --extra app --extra dev
 uv run python -m pytest -q
-uv run python -m compileall swatprep app tests
+uv run python -m compileall swatprep app tests scripts
+python -B scripts/lint_harness.py
 uv build
 ```
 
-Current baseline (v0.9.0): `uv run python -m pytest -q` passes with **521 tests**.
+Current baseline (v0.9.0): `uv run python -m pytest -q` passes with **521** library/app tests plus **104** harness lint tests (**625** total).
 Use `python -m pytest`, not bare `pytest`, so a missing dev install fails loudly.
 
 When a field is added to `swatprep/config.py`, declare it as `Field(..., description="...")` (English, 1-3
@@ -229,3 +230,14 @@ When updating docs:
 
 This workspace may not be a valid git repository. If `git status` fails, do not
 try to repair git metadata unless the user explicitly asks.
+
+## Agent Team Workflow (Harness v4.0)
+
+- **Precedence & refs:** `AGENTS.md` (this file) **>** [AGENTS-TUTORIAL.md](AGENTS-TUTORIAL.md) (v4.0) **>** [BOT-CEO.md](BOT-CEO.md) **>** [HERDR-CORE-BOT.md](HERDR-CORE-BOT.md) **>** [docs/README.md](docs/README.md). Shared cross-task memory lives in `.agents/memory/published/` (`decisions.md`, `invariants.md`, `gotchas.md`), and the code graph in `.ua/` (Understand-Anything).
+- **Coordination (`agm` 0.7.0 / `hc`):** Use `agm send`, `agm inbox`, `agm branch get|set`, `agm quota --refresh`, `agm sys --check`, `agm approval check`, and `agm mcp` (`--role worker` for workers; full 10-tool + `skill://` server for managers/reviewers). Proactively call `agm rotate <terminal>` at **50%** context (40% for heavy tasks; `interactive_ctx_rotate = 50`). **Never run `agm kill` on Claude Code or Codex** (user-only).
+- **Roles, write boundaries & Ponytail:**
+  - **Claude CEO (`lite` / `off`):** Sole writer of `.agents/memory/published/`, `.agents/memory/HANDOFF.md`, and batch incremental `/understand` on `.ua/`; owns AI budget (`agm quota --refresh`, never enables Extra Usage).
+  - **Codex & `agy` (`off`/`lite` design, `full` impl/review):** Propose memory updates or conflicts via `.agents/memory/inbox/<ID>-<agent>.md`. Default reviewer: `agy` `gemini-4-hydrogen-high` → `gemini-4-neon-high` (high-risk or Hydrogen-authored) → Claude Opus escalation (OpenCode `opencode-go/deepseek-v4-pro` fallback). Docs: lightweight-first (`gemini-3.8-flash-medium` / `hydrogen-low`; `hydrogen-medium` only for long architecture docs). Offload heavy PDF/screenshot/log `analyze`, `transcribe`, or `deep-research` to `gemini-api` (`docs/GEMINI-API-CLI.md`, separate pool, advisory only; never send secrets or confidential data via a free-tier key).
+  - **Workers (5-line compact rules, never `ultra`):** `worker-fast`/`worker-mid` → `opencode-go/deepseek-v4.1-flash`, `worker-strong` → `opencode-go/deepseek-v4-pro`. Edit only `files_allowed` + `.agents/log/<ID>.md` (never `.agents/memory/published/`, `.ua/`, or `BRANCHES.md`). Never read full `.ua/knowledge-graph.json`.
+- **Skill routing (`docs/SKILL-ROUTING.md`):** Score tasks with SNC (`0–6`); default to **one workflow + one domain skill** (e.g., `developing-with-streamlit` for `app/`), not a hard cap; record `phase`, `work_type`, `ponytail`, `skills:`, `skill_refs:`, and any `skill_reason:` in `.agents/tasks/<ID>.md`. Retain `verification-before-completion`.
+- **Code hygiene (`docs/ESLINT-CI-GUARDRAILS.md`):** Allow `try/except` **only** at 4 core boundaries: (1) external I/O & YAML/CSV/raster/NetCDF parsing, (2) per-domain processor fault isolation, (3) OS/subprocess/temp cleanup, and (4) Streamlit UI error boundaries. **Forbidden** in pure hydrology/WGN/converter logic and **forbidden in tests** (use `pytest.raises(...)`). Zero dead code or speculative wrappers; clear English verb-first `snake_case` naming; no unapproved `# noqa` / `# type: ignore` in diffs.

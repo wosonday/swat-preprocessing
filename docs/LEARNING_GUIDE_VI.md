@@ -1,6 +1,6 @@
 # Tài liệu học lại `swatprep` (v0.9.0): thư viện lõi, cách các chức năng kết nối, bản đồ và tối ưu
 
-*Soạn ngày 03/11/2026 cho phiên bản 0.8.0, cập nhật cho 0.9.0 (mục 5.5: các tối ưu đã áp dụng). Mọi mã mẫu nằm trong [`docs/learning/`](learning/) và đã được chạy thử;
+*Soạn ngày 03/11/2026 cho phiên bản 0.8.0, cập nhật cho 0.9.0 (mục 5.5: các tối ưu đã áp dụng). Mọi mã mẫu nằm trong [`docs/learning/`](learning/README.md) và đã được chạy thử;
 mọi số đo trong tài liệu lấy từ các script đó (máy Linux, Python 3.12, GDAL 3.12). Tài liệu ôn tập trước,
 [`STUDY_NOTES_vi.md`](STUDY_NOTES_vi.md), đi sâu vào tối ưu lõi (fill NetCDF, đọc raster theo dải); tài liệu này
 bao quát toàn hệ thống và web app.*

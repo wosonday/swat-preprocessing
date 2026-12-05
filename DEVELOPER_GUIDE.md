@@ -1,7 +1,7 @@
 # swatprep — Developer & User Guide
 
-> **Scope**: `swatprep` là một thư viện Python preprocessing chuyên dụng.  
-> Nó **không** chạy SWAT, không delineate watershed, không calibrate.  
+> **Scope**: `swatprep` là một thư viện Python preprocessing chuyên dụng.
+> Nó **không** chạy SWAT, không delineate watershed, không calibrate.
 > Nó nhận raw data đầu vào và xuất ra một **SWAT-ready input package** đã được kiểm tra chất lượng.
 
 ---
@@ -203,7 +203,7 @@ swat-preprocessing/
 
 ## 3. Configuration Reference
 
-Config được viết bằng YAML và load qua `SWATPrepConfig.from_yaml("config.yaml")`.  
+Config được viết bằng YAML và load qua `SWATPrepConfig.from_yaml("config.yaml")`.
 Tất cả paths trong YAML được **resolve tương đối từ vị trí file config**.
 
 ### Ví dụ config đầy đủ
@@ -309,7 +309,7 @@ code,swat_code,swat_name
 | `SOL_ZMX` | Maximum root depth (mm) |
 | `NLAYERS` | Số lớp đất |
 
-**Cột layer-1 được khuyến nghị** (thiếu sẽ ra `warn`):  
+**Cột layer-1 được khuyến nghị** (thiếu sẽ ra `warn`):
 `SOL_Z1`, `SOL_BD1`, `SOL_AWC1`, `SOL_K1`, `SOL_CBN1`
 
 #### `weather` (tuỳ chọn)
@@ -843,7 +843,7 @@ Writers nhận Result dataclass và ghi files. Chúng không thực hiện valid
 
 ### SpatialWriter
 
-**File:** `swatprep/writers/spatial.py`  
+**File:** `swatprep/writers/spatial.py`
 **Output dir:** `output/spatial/`
 
 ```python
@@ -863,7 +863,7 @@ written = SpatialWriter(dem_result, output_dir / "spatial").write()
 
 ### LandUseWriter
 
-**File:** `swatprep/writers/landuse.py`  
+**File:** `swatprep/writers/landuse.py`
 **Output dir:** `output/landuse/`
 
 ```python
@@ -884,7 +884,7 @@ written = LandUseWriter(lu_result, output_dir / "landuse").write()
 
 ### SoilWriter
 
-**File:** `swatprep/writers/soil.py`  
+**File:** `swatprep/writers/soil.py`
 **Output dir:** `output/soil/`
 
 ```python
@@ -943,7 +943,7 @@ cột.
 
 #### WeatherWriter (SWAT Classic)
 
-**File:** `swatprep/writers/weather.py`  
+**File:** `swatprep/writers/weather.py`
 **Output dir:** `output/weather/`
 
 ```python
@@ -991,7 +991,7 @@ written = WeatherWriter(weather_result, output_dir / "weather").write()
 
 ### ObservationWriter
 
-**File:** `swatprep/writers/observations.py`  
+**File:** `swatprep/writers/observations.py`
 **Output dir:** `output/observed/`
 
 ```python

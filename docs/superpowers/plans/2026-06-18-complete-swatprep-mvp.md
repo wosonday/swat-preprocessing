@@ -10,6 +10,8 @@
 
 ---
 
+## Tasks
+
 ### Task 1: Stabilize Raster Error Handling
 
 **Files:**

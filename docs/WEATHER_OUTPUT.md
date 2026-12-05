@@ -9,7 +9,7 @@ or both.
 - [Input: station CSVs and `file_pattern`](#input-station-csvs-and-file_pattern)
 - [Split precip / temperature sources](#split-precip--temperature-sources)
 - [SWAT+ output format](#swat-output-format)
-- [SWAT Classic output format](#swat-classic-output-format)
+- [SWAT Classic output format](#swat-classic-swat2012-output-format)
 - [Variable → file mapping](#variable--file-mapping)
 - [Output directory layout](#output-directory-layout)
 - [Programmatic use](#programmatic-use)
