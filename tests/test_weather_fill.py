@@ -6,7 +6,6 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -396,8 +395,8 @@ class TestWeatherFillWriter:
     def test_round_trip_loadable_by_weather_preprocessor(self, tmp_path):
         from swatprep.config import WeatherConfig
         from swatprep.core.weather import WeatherPreprocessor
-        from swatprep.writers.weather_fill import WeatherFillWriter
         from swatprep.qa import failures
+        from swatprep.writers.weather_fill import WeatherFillWriter
 
         result = self._build_result(tmp_path)
         out = tmp_path / "out"
@@ -431,6 +430,7 @@ class TestCLIFillWeather:
 
     def test_cli_fill_weather_help(self):
         from click.testing import CliRunner
+
         from swatprep.cli import main
 
         runner = CliRunner()
@@ -441,6 +441,7 @@ class TestCLIFillWeather:
 
     def test_cli_fill_weather_runs_end_to_end(self, tmp_path):
         from click.testing import CliRunner
+
         from swatprep.cli import main
 
         real_sta, real_dir, fill_sta, fill_dir = self._build_inputs(tmp_path)
@@ -466,6 +467,7 @@ class TestCLIFillWeather:
 
     def test_cli_fill_weather_missing_required_option_fails(self, tmp_path):
         from click.testing import CliRunner
+
         from swatprep.cli import main
 
         real_sta, real_dir, _fill_sta, _fill_dir = self._build_inputs(tmp_path)
@@ -483,6 +485,7 @@ class TestCLIFillWeather:
 
     def test_cli_fill_weather_invalid_variable_name_fails_cleanly(self, tmp_path):
         from click.testing import CliRunner
+
         from swatprep.cli import main
 
         real_sta, real_dir, fill_sta, fill_dir = self._build_inputs(tmp_path)
@@ -504,6 +507,7 @@ class TestCLIFillWeather:
 
     def test_cli_fill_weather_end_before_start_fails_cleanly(self, tmp_path):
         from click.testing import CliRunner
+
         from swatprep.cli import main
 
         real_sta, real_dir, fill_sta, fill_dir = self._build_inputs(tmp_path)
@@ -579,7 +583,8 @@ class TestVirtualStations:
         assert row["correction_value"] == pytest.approx(2.0)
         assert row["correction_from"] == "G1"
         assert row["distance_km"] == pytest.approx(10.0, abs=0.1)
-        assert row["n_filled"] == 4 and row["n_still_missing"] == 0
+        assert row["n_filled"] == 4
+        assert row["n_still_missing"] == 0
         assert row["status"] == "warn"
         assert any("V1" in c.message and "G1" in c.message and "km" in c.message for c in result.qa)
 
@@ -646,7 +651,8 @@ class TestVirtualStations:
 
         assert _row(result, "V1", "tmax")["correction_from"] == "G1"
         precip = _row(result, "V1", "precip")
-        assert precip["correction_type"] == "none" and pd.isna(precip["correction_from"])
+        assert precip["correction_type"] == "none"
+        assert pd.isna(precip["correction_from"])
         # G1 has no precip either: it is ungauged for precip and filled the same way
         assert _row(result, "G1", "precip")["correction_type"] == "none"
 

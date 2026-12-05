@@ -1,4 +1,7 @@
-import numpy as np, pandas as pd, pytest
+import numpy as np
+import pandas as pd
+import pytest
+
 xr = pytest.importorskip("xarray")
 pytest.importorskip("netCDF4")
 
@@ -33,14 +36,16 @@ def test_extracts_nearest_cell_per_station(tmp_path):
     assert daily["tmax"]["S1"].iloc[0] == 40.0
 
 def test_station_outside_grid_is_warned_and_omitted(tmp_path):
-    far = STATIONS.copy(); far.loc["S2", ["lat", "lon"]] = [40.0, 120.0]
+    far = STATIONS.copy()
+    far.loc["S2", ["lat", "lon"]] = [40.0, 120.0]
     daily, qa = NetCDFFillSource(_cfg(_write_nc(tmp_path / "g.nc"))).load(far, DATES, ["precip"])
     assert list(daily["precip"].columns) == ["S1"]
     assert any(c.status == "warn" and "S2" in c.message for c in qa)
 
 def test_longitude_0_360_grid_is_matched(tmp_path):
     nc = _write_nc(tmp_path / "g.nc", lon=(285.0, 285.5))
-    sta = STATIONS.copy(); sta["lon"] = [-74.9, -74.6]
+    sta = STATIONS.copy()
+    sta["lon"] = [-74.9, -74.6]
     daily, _ = NetCDFFillSource(_cfg(nc)).load(sta, DATES, ["precip"])
     assert daily["precip"]["S1"].iloc[0] == 20.0
 

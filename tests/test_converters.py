@@ -33,7 +33,7 @@ def _make_climate_dir(tmp_path: Path) -> Path:
         ("Tm_", [18.0, 19.0, 20.0]),
     ]:
         for station in ("ALPHA", "BETA"):
-            _write_day_file(data / f"{prefix}{station}.day", list(zip(dates, vals)))
+            _write_day_file(data / f"{prefix}{station}.day", list(zip(dates, vals, strict=False)))
     return data
 
 
@@ -109,7 +109,7 @@ class TestDayFilesConverter:
         data = tmp_path / "custom"
         data.mkdir()
         dates = ["2000-01-01", "2000-01-02"]
-        _write_day_file(data / "P_STA1.txt", list(zip(dates, [5.0, 6.0])))
+        _write_day_file(data / "P_STA1.txt", list(zip(dates, [5.0, 6.0], strict=False)))
         out = tmp_path / "out"
         converter = DayFilesConverter(
             data_dir=data,
@@ -130,8 +130,8 @@ class TestDayFilesConverter:
         data = tmp_path / "partial"
         data.mkdir()
         dates = ["2000-01-01", "2000-01-02"]
-        _write_day_file(data / "R_STA.day", list(zip(dates, [1.0, 2.0])))
-        _write_day_file(data / "Tx_STA.day", list(zip(dates, [25.0, 26.0])))
+        _write_day_file(data / "R_STA.day", list(zip(dates, [1.0, 2.0], strict=False)))
+        _write_day_file(data / "Tx_STA.day", list(zip(dates, [25.0, 26.0], strict=False)))
         out = tmp_path / "out"
         result = DayFilesConverter(data_dir=data, out_dir=out).convert()
         assert failures(result.qa) == []
@@ -152,7 +152,7 @@ def _make_wide_csv(tmp_path: Path, n_stations: int = 3, n_days: int = 4) -> Path
         date_int = 20000101 + day_offset
         row = {"date": date_int}
         for i in range(1, n_stations + 1):
-            row["Q_ST%03d" % i] = float(i * 10 + day_offset)
+            row[f"Q_ST{i:03d}"] = float(i * 10 + day_offset)
         rows.append(row)
     # Inject one NA
     rows[1]["Q_ST001"] = "NA"
@@ -235,10 +235,10 @@ class TestStreamflowConverterWide:
 def _make_per_station_dir(tmp_path: Path, n_stations: int = 2, n_days: int = 3) -> Path:
     d = tmp_path / "per_station"
     d.mkdir()
-    dates = ["2000-01-%02d" % (day + 1) for day in range(n_days)]
+    dates = [f"2000-01-{day + 1:02d}" for day in range(n_days)]
     for i in range(1, n_stations + 1):
         df = pd.DataFrame({"date": dates, "discharge": [float(i) * 10] * n_days})
-        df.to_csv(d / ("GAUGE%02d.csv" % i), index=False)
+        df.to_csv(d / f"GAUGE{i:02d}.csv", index=False)
     return d
 
 
@@ -318,6 +318,7 @@ class TestStreamflowConverterPerStation:
 class TestCLIConvert:
     def test_cli_convert_climate_help(self):
         from click.testing import CliRunner
+
         from swatprep.cli import main
 
         runner = CliRunner()
@@ -327,6 +328,7 @@ class TestCLIConvert:
 
     def test_cli_convert_streamflow_help(self):
         from click.testing import CliRunner
+
         from swatprep.cli import main
 
         runner = CliRunner()
@@ -347,6 +349,7 @@ class TestCLIConvert:
 
     def test_cli_convert_climate_runs(self, tmp_path):
         from click.testing import CliRunner
+
         from swatprep.cli import main
 
         data = _make_climate_dir(tmp_path)
@@ -358,6 +361,7 @@ class TestCLIConvert:
 
     def test_cli_convert_streamflow_wide_runs(self, tmp_path):
         from click.testing import CliRunner
+
         from swatprep.cli import main
 
         src = _make_wide_csv(tmp_path)
@@ -373,6 +377,7 @@ class TestCLIConvert:
 
     def test_cli_convert_weather_swat2012(self, tmp_path):
         from click.testing import CliRunner
+
         from swatprep.cli import main
 
         master = tmp_path / "master_pcp.txt"
@@ -399,6 +404,7 @@ class TestCLIConvert:
         """--target swat is an alias for --target swat2012 and produces the
         same SWAT2012 output."""
         from click.testing import CliRunner
+
         from swatprep.cli import main
 
         master = tmp_path / "master_pcp.txt"
@@ -423,6 +429,7 @@ class TestCLIConvert:
 
     def test_cli_convert_weather_swatplus(self, tmp_path):
         from click.testing import CliRunner
+
         from swatprep.cli import main
 
         master = tmp_path / "master_pcp.txt"
@@ -448,6 +455,7 @@ class TestCLIConvert:
 
     def test_cli_convert_weather_both_targets_use_subdirs(self, tmp_path):
         from click.testing import CliRunner
+
         from swatprep.cli import main
 
         master = tmp_path / "master_pcp.txt"
@@ -472,6 +480,7 @@ class TestCLIConvert:
 
     def test_cli_convert_weather_requires_one_group(self, tmp_path):
         from click.testing import CliRunner
+
         from swatprep.cli import main
 
         runner = CliRunner()

@@ -34,7 +34,6 @@ import pandas as pd
 from ..errors import InputValidationError
 from ..qa import QACheck
 
-
 # Default mapping: file prefix -> internal variable name -> output column name
 _DEFAULT_PREFIXES: dict[str, tuple[str, str]] = {
     "R_":  ("Rain",  "precip"),
@@ -165,40 +164,11 @@ class DayFilesConverter:
         frames: list[pd.DataFrame] = []
 
         for tgt_col, (fpath, expected_src_col) in sorted(var_files.items()):
-            try:
+            try:  # External CSV I/O & parse boundary
                 df = pd.read_csv(
                     fpath,
                     parse_dates=[self.date_col],
                 )
-                # Use the configured source column name; fall back to first non-date column
-                data_cols = [c for c in df.columns if c != self.date_col]
-                if not data_cols:
-                    qa.append(QACheck(
-                        name=f"converter:{station}:{tgt_col}:no_data_col",
-                        status="warn",
-                        message=f"No data column in {fpath.name} (only '{self.date_col}')",
-                    ))
-                    continue
-
-                if expected_src_col in df.columns:
-                    src_col = expected_src_col
-                else:
-                    src_col = data_cols[0]
-                    qa.append(QACheck(
-                        name=f"converter:{station}:{tgt_col}:col_fallback",
-                        status="warn",
-                        message=(
-                            f"{fpath.name}: column '{expected_src_col}' not found; "
-                            f"using '{src_col}' instead."
-                        ),
-                    ))
-
-                sub = df[[self.date_col, src_col]].rename(
-                    columns={self.date_col: "date", src_col: tgt_col}
-                )
-                sub = sub.set_index("date")
-                frames.append(sub)
-
             except Exception as exc:
                 qa.append(QACheck(
                     name=f"converter:{station}:{tgt_col}:read_error",
@@ -206,6 +176,36 @@ class DayFilesConverter:
                     message=f"Could not read {fpath.name}: {exc}",
                     context={"file": str(fpath), "error": str(exc)},
                 ))
+                continue
+
+            # Use the configured source column name; fall back to first non-date column
+            data_cols = [c for c in df.columns if c != self.date_col]
+            if not data_cols:
+                qa.append(QACheck(
+                    name=f"converter:{station}:{tgt_col}:no_data_col",
+                    status="warn",
+                    message=f"No data column in {fpath.name} (only '{self.date_col}')",
+                ))
+                continue
+
+            if expected_src_col in df.columns:
+                src_col = expected_src_col
+            else:
+                src_col = data_cols[0]
+                qa.append(QACheck(
+                    name=f"converter:{station}:{tgt_col}:col_fallback",
+                    status="warn",
+                    message=(
+                        f"{fpath.name}: column '{expected_src_col}' not found; "
+                        f"using '{src_col}' instead."
+                    ),
+                ))
+
+            sub = df[[self.date_col, src_col]].rename(
+                columns={self.date_col: "date", src_col: tgt_col}
+            )
+            sub = sub.set_index("date")
+            frames.append(sub)
 
         if not frames:
             qa.append(QACheck(

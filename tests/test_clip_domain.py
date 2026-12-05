@@ -48,7 +48,8 @@ def test_clip_section_resolves_relative_paths_and_is_a_domain(tmp_dir):
     _write(tmp_dir)
     cfg = _config(tmp_dir)
     assert cfg.clip[0].src == (tmp_dir / "src.tif").resolve()
-    assert cfg.clip[0].dst.is_absolute() and cfg.clip[0].mask is False
+    assert cfg.clip[0].dst.is_absolute()
+    assert cfg.clip[0].mask is False
     assert cfg.configured_domains() == ["clip"]
 
 
@@ -64,7 +65,8 @@ def test_build_clip_writes_cropped_raster_then_skips_when_up_to_date(tmp_dir):
     data = _write(tmp_dir)
     cfg = _config(tmp_dir)
     first = SWATPrepProject(cfg).build(only="clip")
-    assert first.success and any(c.name == "clip_written:dem_clip.tif" for c in first.qa_checks)
+    assert first.success
+    assert any(c.name == "clip_written:dem_clip.tif" for c in first.qa_checks)
     with rasterio.open(cfg.clip[0].dst) as ds:
         assert np.array_equal(ds.read(1), data[3:7, 2:6])
 

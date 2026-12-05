@@ -17,6 +17,7 @@ from swatprep.api import SWATPrepProject
 from swatprep.config import DEMConfig, LandUseConfig, SWATPrepConfig
 from swatprep.core.dem import DEMPreprocessor
 from swatprep.core.landuse import LandUsePreprocessor
+from swatprep.errors import InputValidationError
 from swatprep.utils.raster import boundary_window, iter_strips, masked_stats, unique_codes
 
 
@@ -124,6 +125,8 @@ def test_boundary_with_wrong_crs_gives_clear_error(tmp_dir, grid):
     bad = tmp_dir / "bad.geojson"      # UTM metres but tagged EPSG:4326 -> cannot be reprojected
     gpd.GeoDataFrame(geometry=[box(499900, 1599900, 500200, 1600200)], crs="EPSG:4326") \
         .to_file(bad, driver="GeoJSON")
-    with rasterio.open(path) as ds:
-        with pytest.raises(Exception):
-            boundary_window(ds, bad)
+    with (
+        rasterio.open(path) as ds,
+        pytest.raises(InputValidationError, match="Boundary cannot be converted to the raster CRS"),
+    ):
+        boundary_window(ds, bad)

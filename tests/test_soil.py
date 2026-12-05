@@ -8,7 +8,7 @@ import pytest
 from swatprep.config import SoilConfig
 from swatprep.core.soil import SoilPreprocessor
 from swatprep.errors import InputValidationError
-from swatprep.qa import failures, warnings
+from swatprep.qa import failures
 
 
 def _make_cfg(raster_path, table_path, **kwargs) -> SoilConfig:
@@ -102,18 +102,14 @@ def test_invalid_hydgrp_produces_warn(tmp_dir):
 # ---------------------------------------------------------------------------
 
 
-def test_no_rasterio_produces_warn_and_none_codes(soil_table_csv, tmp_dir):
+def test_no_rasterio_produces_warn_and_none_codes(soil_table_csv, tmp_dir, monkeypatch):
     import swatprep.core.soil as mod
-    original = mod._HAS_RASTERIO
-    try:
-        mod._HAS_RASTERIO = False
-        dummy_raster = tmp_dir / "soil.tif"
-        dummy_raster.write_bytes(b"")
-        result = SoilPreprocessor(_make_cfg(dummy_raster, soil_table_csv)).run()
-        assert result.raster_codes is None
-        assert not failures(result.qa)
-    finally:
-        mod._HAS_RASTERIO = original
+    monkeypatch.setattr(mod, "_HAS_RASTERIO", False)
+    dummy_raster = tmp_dir / "soil.tif"
+    dummy_raster.write_bytes(b"")
+    result = SoilPreprocessor(_make_cfg(dummy_raster, soil_table_csv)).run()
+    assert result.raster_codes is None
+    assert not failures(result.qa)
 
 
 # ---------------------------------------------------------------------------
@@ -121,39 +117,32 @@ def test_no_rasterio_produces_warn_and_none_codes(soil_table_csv, tmp_dir):
 # ---------------------------------------------------------------------------
 
 
-def test_soil_writer_creates_usersoil(soil_table_csv, tmp_dir):
-    from swatprep.writers.soil import SoilWriter
+def test_soil_writer_creates_usersoil(soil_table_csv, tmp_dir, monkeypatch):
     import swatprep.core.soil as mod
+    from swatprep.writers.soil import SoilWriter
 
-    original = mod._HAS_RASTERIO
-    try:
-        mod._HAS_RASTERIO = False
-        dummy_raster = tmp_dir / "soil.tif"
-        dummy_raster.write_bytes(b"")
-        result = SoilPreprocessor(_make_cfg(dummy_raster, soil_table_csv)).run()
-        out = tmp_dir / "soil_out"
-        written = SoilWriter(result, out).write()
-        names = [p.name for p in written]
-        assert "usersoil.csv" in names
-    finally:
-        mod._HAS_RASTERIO = original
+    monkeypatch.setattr(mod, "_HAS_RASTERIO", False)
+    dummy_raster = tmp_dir / "soil.tif"
+    dummy_raster.write_bytes(b"")
+    result = SoilPreprocessor(_make_cfg(dummy_raster, soil_table_csv)).run()
+    out = tmp_dir / "soil_out"
+    written = SoilWriter(result, out).write()
+    names = [p.name for p in written]
+    assert "usersoil.csv" in names
 
 
-def test_usersoil_csv_has_same_rows_as_input(soil_table_csv, tmp_dir):
+def test_usersoil_csv_has_same_rows_as_input(soil_table_csv, tmp_dir, monkeypatch):
     import pandas as pd
-    from swatprep.writers.soil import SoilWriter
-    import swatprep.core.soil as mod
 
-    original = mod._HAS_RASTERIO
-    try:
-        mod._HAS_RASTERIO = False
-        dummy_raster = tmp_dir / "soil.tif"
-        dummy_raster.write_bytes(b"")
-        result = SoilPreprocessor(_make_cfg(dummy_raster, soil_table_csv)).run()
-        out = tmp_dir / "soil_out2"
-        SoilWriter(result, out).write()
-        written_df = pd.read_csv(out / "usersoil.csv")
-        # Written rows should match input rows
-        assert len(written_df) == len(result.soil_table)
-    finally:
-        mod._HAS_RASTERIO = original
+    import swatprep.core.soil as mod
+    from swatprep.writers.soil import SoilWriter
+
+    monkeypatch.setattr(mod, "_HAS_RASTERIO", False)
+    dummy_raster = tmp_dir / "soil.tif"
+    dummy_raster.write_bytes(b"")
+    result = SoilPreprocessor(_make_cfg(dummy_raster, soil_table_csv)).run()
+    out = tmp_dir / "soil_out2"
+    SoilWriter(result, out).write()
+    written_df = pd.read_csv(out / "usersoil.csv")
+    # Written rows should match input rows
+    assert len(written_df) == len(result.soil_table)

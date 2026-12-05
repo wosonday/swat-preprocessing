@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 from swatprep.core.weather import WeatherResult
-from swatprep.writers.weather_plus import SWATPlusWeatherWriter, _WGN_COLUMN_MAP
+from swatprep.writers.weather_plus import _WGN_COLUMN_MAP, SWATPlusWeatherWriter
 
 TWO_FILE_MONTHLY = ["id", "wgn_id", "month", "tmp_max_ave", "tmp_min_ave", "tmp_max_sd", "tmp_min_sd",
                     "pcp_ave", "pcp_sd", "pcp_skew", "wet_dry", "wet_wet", "pcp_days", "pcp_hhr",
@@ -32,9 +32,12 @@ def test_two_file_format(tmp_path):
     st = pd.read_csv(tmp_path / "swatplus_wgn_stations.csv")
     mo = pd.read_csv(tmp_path / "swatplus_wgn_monthly.csv")
     assert list(st.columns) == ["id", "name", "lat", "lon", "elev", "rain_yrs"]
-    assert st["id"].tolist() == [1, 2] and st["rain_yrs"].tolist() == [3, 3]    # rain_yrs không rỗng
+    assert st["id"].tolist() == [1, 2]
+    assert st["rain_yrs"].tolist() == [3, 3]                                 # rain_yrs không rỗng
     assert list(mo.columns) == TWO_FILE_MONTHLY
-    assert mo["id"].is_unique and len(mo) == 24 and set(mo["wgn_id"]) == {1, 2}
+    assert mo["id"].is_unique
+    assert len(mo) == 24
+    assert set(mo["wgn_id"]) == {1, 2}
 
 
 def test_one_file_format_is_173_columns_month_by_month(tmp_path):
@@ -43,4 +46,5 @@ def test_one_file_format_is_173_columns_month_by_month(tmp_path):
     assert one.shape == (2, 173)
     assert list(one.columns[:7]) == ["name", "lat", "lon", "elev", "rain_yrs", "tmp_max_ave1", "tmp_min_ave1"]
     assert list(one.columns[-3:]) == ["slr_ave12", "dew_ave12", "wnd_ave12"]
-    assert one.loc[0, "tmp_max_ave1"] == 1.0 and one.loc[0, "tmp_min_ave2"] == 3.0
+    assert one.loc[0, "tmp_max_ave1"] == 1.0
+    assert one.loc[0, "tmp_min_ave2"] == 3.0

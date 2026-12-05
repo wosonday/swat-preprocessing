@@ -82,7 +82,8 @@ def render_home(roots: dict[str, Path]) -> None:
         with st.container(border=True):
             st.subheader("New project")
             path_col, browse_col = st.columns([3, 1], vertical_alignment="bottom")
-            path_col.text_input("Folder", key="home_new_dir", placeholder="A new or empty folder, e.g. D:\\Basin\\SeSan",
+            path_col.text_input("Folder", key="home_new_dir",
+                                placeholder="A new or empty folder, e.g. D:\\Basin\\SeSan",
                                 help="Created if it does not exist, with a first config.yaml inside.")
             if browse_col.button("Browse", icon=":material/folder_open:", key="home_new_browse", width="stretch"):
                 browse_dialog("home_new_dir", roots, pick="output")

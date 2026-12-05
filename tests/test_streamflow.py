@@ -10,7 +10,6 @@ from swatprep.core.streamflow import StreamflowPreprocessor
 from swatprep.errors import InputValidationError
 from swatprep.qa import failures
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -152,7 +151,8 @@ def test_per_station_single_file_uses_file_stem_as_station(tmp_path):
     f.write_text('"date","discharge"\n1958-01-01,3\n1958-01-02,3.88\n1958-01-03,\n', encoding="utf-8")
     result = StreamflowPreprocessor(_make_cfg(f, format="per_station")).run()
     assert list(result.daily.columns) == ["Q_HT_0006"]
-    assert result.daily["Q_HT_0006"].iloc[1] == 3.88 and len(result.daily) == 3
+    assert result.daily["Q_HT_0006"].iloc[1] == 3.88
+    assert len(result.daily) == 3
     assert not failures(result.qa)
 
 

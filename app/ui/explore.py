@@ -66,34 +66,44 @@ def _streamflow(data: FlowView) -> None:
     if data.daily.empty:
         st.warning("No streamflow values found.", icon=":material/warning:")
         return
-    unit = UNITS[data.units]
+    _render_streamflow_metrics(data)
+    station = st.selectbox("Station", list(data.daily.columns), key="flow_station")
+    series = station_series(data.daily, station)
+    _render_streamflow_charts(series, data.units)
+    _render_streamflow_climatology(series, data.units)
 
+
+def _render_streamflow_metrics(data: FlowView) -> None:
+    unit = UNITS[data.units]
     st.dataframe(summary(data.daily), hide_index=True, column_config={
         "station": "Station", "start": "Start", "end": "End",
         "pct_missing": st.column_config.NumberColumn("Missing (%)", format="%.1f"),
         **{c: st.column_config.NumberColumn(f"{c.upper() if c[0] == 'q' else c.capitalize()} ({unit})", format="%.3f")
            for c in ("min", "mean", "max", "q5", "q50", "q95")},
     })
-    station = st.selectbox("Station", list(data.daily.columns), key="flow_station")
-    series = station_series(data.daily, station)
 
+
+def _render_streamflow_charts(series: pd.Series, units: str) -> None:
     st.subheader("Hydrograph")
     log = st.toggle("Log scale", key="flow_log")
-    st.altair_chart(hydrograph(series, data.units, log), width="stretch")
+    st.altair_chart(hydrograph(series, units, log), width="stretch")
     zeros = int((series <= 0).sum())
     if log and zeros:
         st.caption(f"{zeros} zero-flow days not shown on the log scale.")
     st.caption(f"{int(series.isna().sum())} missing days, marked in red. Drag to zoom, double-click to reset.")
 
     st.subheader("Flow duration curve")
-    st.altair_chart(fdc_chart(series, data.units), width="stretch")
+    st.altair_chart(fdc_chart(series, units), width="stretch")
 
+
+def _render_streamflow_climatology(series: pd.Series, units: str) -> None:
+    unit = UNITS[units]
     st.subheader("Monthly climatology")
-    kind = "mean" if data.units == "m3s" else "sum"
+    kind = "mean" if units == "m3s" else "sum"
     clim = monthly_climatology(monthly_values(series, kind))
     title = f"Mean monthly flow ({unit})" if kind == "mean" else f"Mean monthly total ({unit})"
     st.altair_chart(climatology_chart({"Observed": clim}, title), width="stretch")
-    weak = [m for m, ok, n in zip(clim["month"], clim["ok"], clim["n_years"]) if n and not ok]
+    weak = [m for m, ok, n in zip(clim["month"], clim["ok"], clim["n_years"], strict=False) if n and not ok]
     rule = "at most 10 missing days and fewer than 5 in a row" if kind == "mean" else "no missing day"
     st.caption(f"Labels: valid years / years. A month is valid with {rule} (WMO-No. 1203); "
                "the mean needs valid months in at least 80% of the years.")
@@ -110,6 +120,17 @@ def _weather(data: WeatherView, cfg) -> None:
     if data.error:
         st.error(data.error, icon=":material/error:")
         return
+    var, source = _render_weather_controls(data)
+    unit = _unit(cfg, var)
+    title = f"{VARIABLES.get(var, var)} ({unit})" if unit else VARIABLES.get(var, var)
+    names = {str(i): str(n) for i, n in data.stations.get("name", pd.Series(dtype=str)).items()}
+    _render_weather_completeness(data, var, source, names)
+    sid = _render_weather_charts(data, var, title, names)
+    _render_fill_report(data.fill_report, sid, var)
+    _render_weather_climatology(data, cfg, sid)
+
+
+def _render_weather_controls(data: WeatherView) -> tuple[str, str]:
     variables = list(data.observed)
     var_col, source_col = st.columns([3, 2], vertical_alignment="bottom")
     var = var_col.selectbox("Variable", variables, format_func=lambda v: VARIABLES.get(v, v), key="wx_var")
@@ -117,16 +138,18 @@ def _weather(data: WeatherView, cfg) -> None:
     source = source_col.segmented_control("Data", sources, default="Observed", required=True, key="wx_source")
     if data.fill_note:
         st.caption(data.fill_note)
-    unit = _unit(cfg, var)
-    title = f"{VARIABLES.get(var, var)} ({unit})" if unit else VARIABLES.get(var, var)
-    names = {str(i): str(n) for i, n in data.stations.get("name", pd.Series(dtype=str)).items()}
+    return var, source
 
+
+def _render_weather_completeness(data: WeatherView, var: str, source: str, names: dict) -> None:
     st.subheader("Completeness")
     shown = data.filled if source == "Filled" and data.filled and var in data.filled else data.observed
     st.altair_chart(completeness_heatmap(completeness(shown[var]), names), width="stretch")
     st.caption("Share of missing days per station and month" +
                (", after filling." if shown is data.filled else ", as measured."))
 
+
+def _render_weather_charts(data: WeatherView, var: str, title: str, names: dict):
     st.subheader("Station")
     stations = list(data.observed[var].columns)
     sid = st.selectbox("Station", stations, format_func=lambda s: f"{s} · {names[str(s)]}" if names.get(str(s))
@@ -138,7 +161,10 @@ def _weather(data: WeatherView, cfg) -> None:
         st.caption("Grey: measured. Orange points: filled. Red: still missing. Drag to zoom, double-click to reset.")
     else:
         st.caption(f"{int(observed.isna().sum())} missing days, marked in red. Drag to zoom, double-click to reset.")
-    report = data.fill_report
+    return sid
+
+
+def _render_fill_report(report, sid, var: str) -> None:
     if report is not None:
         row = report[(report["station_id"].astype(str) == str(sid)) & (report["variable"] == var)]
         if not row.empty:
@@ -149,6 +175,8 @@ def _weather(data: WeatherView, cfg) -> None:
                        f"{int(r['n_still_missing'])} still missing; overlap {int(r['n_overlap'])} days; "
                        f"correction {correction}; status {r['status']}.")
 
+
+def _render_weather_climatology(data: WeatherView, cfg, sid) -> None:
     if "precip" in data.observed and sid in data.observed["precip"]:
         st.subheader("Monthly climatology of precipitation")
         obs = data.observed["precip"][sid]

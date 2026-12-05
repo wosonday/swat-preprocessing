@@ -30,10 +30,13 @@ def test_project_page_validate_and_build(monkeypatch, example_project, open_proj
     at.button(key="validate").click().run()
     assert not at.exception
     _, action, result = at.session_state["last_run"]
-    assert action == "validate" and result.ok and result.count("pass") == 9
+    assert action == "validate"
+    assert result.ok
+    assert result.count("pass") == 9
 
     at.button(key="build").click().run()
     assert not at.exception
     _, action, result = at.session_state["last_run"]
-    assert action == "build" and result.ok
+    assert action == "build"
+    assert result.ok
     assert (example_project.parent / "output" / "manifest.json").is_file()

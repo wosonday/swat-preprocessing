@@ -7,7 +7,8 @@ def test_writable_folder_ok(tmp_path):
 
 def test_missing_folder_not_ok(tmp_path):
     c = check_folder("data_root", tmp_path / "nope", need_write=False)
-    assert not c.ok and "not found" in c.detail
+    assert not c.ok
+    assert "not found" in c.detail
 
 
 def test_file_is_not_a_folder(tmp_path):
@@ -36,5 +37,6 @@ def test_unset_folders_are_optional(monkeypatch):
     monkeypatch.delenv("SWATPREP_DATA_ROOT", raising=False)
     monkeypatch.delenv("SWATPREP_WORKSPACE", raising=False)
     folders = {c.name: c for c in get_report().folders}
-    assert folders["data_root"].ok and folders["data_root"].detail == "not set (optional)"
+    assert folders["data_root"].ok
+    assert folders["data_root"].detail == "not set (optional)"
     assert folders["workspace"].ok

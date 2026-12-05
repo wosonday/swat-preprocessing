@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pandas as pd
-import pytest
 
 from swatprep.api import SWATPrepProject
 from swatprep.config import SWATPrepConfig

@@ -102,7 +102,7 @@ def _mapping(ctx: FormContext, section: dict, spec: FieldSpec, path: str, key: s
             "name": st.column_config.TextColumn("Name in file", required=True, help=spec.help),
         },
     )
-    value = {v: n.strip() for v, n in zip(edited["variable"], edited["name"])
+    value = {v: n.strip() for v, n in zip(edited["variable"], edited["name"], strict=False)
              if isinstance(v, str) and v and isinstance(n, str) and n.strip()}   # skip half-filled rows
     st.caption(_label(spec))
     apply(section, spec, value)
@@ -139,29 +139,46 @@ def render_field(ctx: FormContext, model: type[BaseModel], name: str, section_pa
     if key not in st.session_state:
         st.session_state[key] = to_widget(spec, section.get(name))
     common = {"key": key, "on_change": _on_change, "args": (ctx.cfg, section_path, spec, key), "help": spec.help}
-    label = _label(spec)
-
     if spec.kind == "path":
-        kind = path_kind(model, name)
-        col_in, col_btn = st.columns([5, 1], vertical_alignment="bottom")
-        col_in.text_input(label, placeholder="Paste a path or browse…", **common)
-        with col_btn:
-            if st.button("Browse", icon=":material/folder_open:", key=key + "::browse", width="stretch"):
-                browse_dialog(key, ctx.roots, pick=kind)
-        _path_status(ctx, st.session_state[key], kind)
-        if from_widget(spec, st.session_state[key]) != from_widget(spec, to_widget(spec, section.get(name))):
-            apply(section, spec, st.session_state[key])  # value set by the Browse dialog
-    elif spec.kind == "choice":
+        _render_path(ctx, model, spec, common)
+    else:
+        _render_input(spec, path, common)
+    help_caption(spec.help)
+    _error(ctx, path)
+
+
+def _render_path(ctx: FormContext, model: type[BaseModel], spec: FieldSpec, common: dict) -> None:
+    key = common["key"]
+    section_path = common["args"][1]
+    section = section_at(ctx.cfg, section_path)
+    kind = path_kind(model, spec.name)
+    col_in, col_btn = st.columns([5, 1], vertical_alignment="bottom")
+    col_in.text_input(_label(spec), placeholder="Paste a path or browse…", **common)
+    with col_btn:
+        if st.button("Browse", icon=":material/folder_open:", key=key + "::browse", width="stretch"):
+            browse_dialog(key, ctx.roots, pick=kind)
+    _path_status(ctx, st.session_state[key], kind)
+    if from_widget(spec, st.session_state[key]) != from_widget(spec, to_widget(spec, section.get(spec.name))):
+        apply(section, spec, st.session_state[key])  # value set by the Browse dialog
+
+
+def _render_number(spec: FieldSpec, label: str, common: dict) -> None:
+    lo = None if spec.min_value is None else (int(spec.min_value) if spec.integer else float(spec.min_value))
+    hi = None if spec.max_value is None else (int(spec.max_value) if spec.integer else float(spec.max_value))
+    st.number_input(label, min_value=lo, max_value=hi, step=1 if spec.integer else None,
+                    placeholder="Leave empty for automatic", **common)
+
+
+def _render_input(spec: FieldSpec, path: str, common: dict) -> None:
+    label = _label(spec)
+    if spec.kind == "choice":
         st.selectbox(label, spec.choices, **common)
     elif spec.kind == "multichoice":
         st.multiselect(label, spec.choices, **common)
     elif spec.kind == "bool":
         st.checkbox(label, **common)
     elif spec.kind == "number":
-        lo = None if spec.min_value is None else (int(spec.min_value) if spec.integer else float(spec.min_value))
-        hi = None if spec.max_value is None else (int(spec.max_value) if spec.integer else float(spec.max_value))
-        st.number_input(label, min_value=lo, max_value=hi, step=1 if spec.integer else None,
-                        placeholder="Leave empty for automatic", **common)
+        _render_number(spec, label, common)
     elif spec.kind == "date":
         st.date_input(label, min_value=DATE_RANGE[0], max_value=DATE_RANGE[1], **common)
     elif spec.kind == "text_list":
@@ -170,8 +187,6 @@ def render_field(ctx: FormContext, model: type[BaseModel], name: str, section_pa
         crs_select(label, **common)
     else:
         st.text_input(label, **common)
-    help_caption(spec.help)
-    _error(ctx, path)
 
 
 def render_model(ctx: FormContext, model: type[BaseModel], section_path: str, only: list[str] | None = None) -> None:
@@ -181,7 +196,7 @@ def render_model(ctx: FormContext, model: type[BaseModel], section_path: str, on
 
     def flush() -> None:
         if row:
-            for col, n in zip(st.columns(2), row):
+            for col, n in zip(st.columns(2), row, strict=False):
                 with col:
                     render_field(ctx, model, n, section_path)
             row.clear()

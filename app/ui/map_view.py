@@ -1,13 +1,24 @@
-"""Explore › Map: output rasters, the boundary, rain stations and extra layers kept per project."""
+"""Map."""
 from __future__ import annotations
 
 from pathlib import Path
 
 import streamlit as st
 
-from app.services.overlays import (CSV_SUFFIXES, STATIONS_COLOR, VECTOR_SUFFIXES, Overlay, OverlayView, extent_table,
-                                   load_overlays, next_color, read_overlay, read_station_points, save_overlays,
-                                   stations_path)
+from app.services.overlays import (
+    CSV_SUFFIXES,
+    STATIONS_COLOR,
+    VECTOR_SUFFIXES,
+    Overlay,
+    OverlayView,
+    extent_table,
+    load_overlays,
+    next_color,
+    read_overlay,
+    read_station_points,
+    save_overlays,
+    stations_path,
+)
 from app.services.raster_view import Layer, LayerView, output_layers, render_layer
 from app.ui.browse import browse_dialog
 from app.ui.maps import BASEMAPS, layer_deck
@@ -16,12 +27,11 @@ NO_RASTER = "No output raster yet"
 
 
 def _mtime(path: Path | None) -> float:
-    return path.stat().st_mtime if path is not None and Path(path).exists() else 0.0
+    return path.stat().st_mtime if path and path.exists() else 0.0
 
 
 @st.cache_data(show_spinner="Rendering the layer…", max_entries=16)
 def _layer(name: str, path: str, kind: str, lookup: str | None, mtime: float, token: int) -> LayerView:
-    """Cached by raster path + modification time; `token` changes on Reload data."""
     return render_layer(Layer(name, Path(path), kind, Path(lookup) if lookup else None))
 
 
@@ -63,7 +73,7 @@ def _add(project: Path, project_crs: str) -> None:
     state = st.session_state
     raw = state.get("overlay_path", "").strip()
     path = Path(raw).expanduser() if raw else None
-    if path is not None and not path.is_absolute():
+    if path and not path.is_absolute():
         path = project / path
     if path is None or path.suffix.lower() not in CSV_SUFFIXES + VECTOR_SUFFIXES:
         state["overlay_error"] = "Choose a .shp, .gpkg, .geojson, .csv or .txt file."
@@ -84,36 +94,10 @@ def _add(project: Path, project_crs: str) -> None:
 
 
 def render_map(cfg, project: Path, roots: dict[str, Path], token: int) -> None:
-    state = st.session_state
-    project_crs = cfg.project.crs
     rasters = output_layers(cfg)
-
-    layer_col, opacity_col, basemap_col = st.columns([2, 2, 2], vertical_alignment="bottom")
-    names = [layer.name for layer in rasters] or [NO_RASTER]
-    name = layer_col.selectbox("Layer", names, key="map_layer", disabled=not rasters)
-    opacity = opacity_col.slider("Opacity", 0.0, 1.0, 0.8, 0.05, key="map_opacity", disabled=not rasters)
-    basemap = basemap_col.segmented_control("Basemap", BASEMAPS, default=BASEMAPS[0], required=True, key="map_basemap")
-
-    layer, view = None, None
-    if rasters:
-        layer = next(r for r in rasters if r.name == name)
-        lookup = str(layer.lookup) if layer.lookup else None
-        view = _layer(layer.name, str(layer.path), layer.kind, lookup, _mtime(layer.path), token)
-        if view.error:
-            st.error(view.error, icon=":material/error:")
-            view = None
-
-    boundary_path = cfg.project.boundary
-    boundary = _overlay(str(boundary_path), "EPSG:4326", project_crs, _mtime(boundary_path), token) \
-        if boundary_path else None
-    stations = _stations(cfg, token)
-    items = load_overlays(project)
-    extras = [(item, _overlay(item.path, item.crs, project_crs, _mtime(Path(item.path)), token)) for item in items]
-
-    drawn = []
-    if stations is not None and not stations.error and state.get("overlay_stations", True):
-        drawn.append((stations, STATIONS_COLOR))
-    drawn += [(v, item.color) for item, v in extras if item.visible and not v.error]
+    name, opacity, basemap = _render_map_controls(rasters)
+    layer, view, boundary, stations, extras = _load_map_data(cfg, project, rasters, name, token)
+    drawn = [(v, color) for _, v, color in _collect_map_overlays(stations, extras)]
     st.pydeck_chart(layer_deck(view, boundary.geojson if boundary and not boundary.error else None, opacity,
                                basemap, overlays=drawn), height=520)
     if boundary is not None and boundary.error:
@@ -123,16 +107,51 @@ def render_map(cfg, project: Path, roots: dict[str, Path], token: int) -> None:
     if basemap != "None":
         st.caption("Basemap tiles come from CARTO / OpenStreetMap; choose None to work offline.")
 
-    _overlay_panel(project, project_crs, roots, stations, extras)
+    _overlay_panel(project, cfg.project.crs, roots, stations, extras)
     _extents(boundary, layer, view, stations, extras)
     if view is not None:
         _legend(layer, view)
 
 
+def _render_map_controls(rasters):
+    layer_col, opacity_col, basemap_col = st.columns([2, 2, 2], vertical_alignment="bottom")
+    names = [layer.name for layer in rasters] or [NO_RASTER]
+    name = layer_col.selectbox("Layer", names, key="map_layer", disabled=not rasters)
+    opacity = opacity_col.slider("Opacity", 0.0, 1.0, 0.8, 0.05, key="map_opacity", disabled=not rasters)
+    basemap = basemap_col.segmented_control("Basemap", BASEMAPS, default=BASEMAPS[0], required=True, key="map_basemap")
+    return name, opacity, basemap
+
+
+def _load_map_data(cfg, project, rasters, name, token):
+    layer, view = None, None
+    if rasters:
+        layer = next(r for r in rasters if r.name == name)
+        view = _layer(layer.name, str(layer.path), layer.kind,
+                      str(layer.lookup) if layer.lookup else None, _mtime(layer.path), token)
+        if view.error:
+            st.error(view.error, icon=":material/error:")
+            view = None
+    project_crs = cfg.project.crs
+    boundary_path = cfg.project.boundary
+    boundary = _overlay(str(boundary_path), "EPSG:4326", project_crs, _mtime(boundary_path), token) \
+        if boundary_path else None
+    stations = _stations(cfg, token)
+    extras = [(i, _overlay(i.path, i.crs, project_crs, _mtime(Path(i.path)), token)) for i in load_overlays(project)]
+    return layer, view, boundary, stations, extras
+
+
+def _collect_map_overlays(stations, extras):
+    rows = []
+    if stations is not None and not stations.error and st.session_state.get("overlay_stations", True):
+        rows.append(("Rain stations (config)", stations, STATIONS_COLOR))
+    rows += [(Path(item.path).name, v, item.color) for item, v in extras if item.visible and not v.error]
+    return rows
+
+
 def _describe(view: OverlayView) -> str:
     if view.error:
         return f":red[{view.error}]"
-    noun = {"point": "point", "line": "line", "polygon": "polygon"}.get(view.kind, "feature")
+    noun = view.kind if view.kind in ("point", "line", "polygon") else "feature"
     return f":gray[{view.count} {noun}{'' if view.count == 1 else 's'}]"
 
 
@@ -175,9 +194,7 @@ def _extents(boundary, layer, view, stations, extras) -> None:
         rows.append(("Boundary", boundary))
     if view is not None:
         rows.append((layer.name, OverlayView(layer.name, bounds=view.bounds)))
-    if stations is not None and not stations.error and st.session_state.get("overlay_stations", True):
-        rows.append(("Rain stations (config)", stations))
-    rows += [(Path(item.path).name, v) for item, v in extras if item.visible and not v.error]
+    rows += [(name, v) for name, v, _ in _collect_map_overlays(stations, extras)]
     if not rows:
         return
     st.markdown("**Extents**")
@@ -194,13 +211,14 @@ def _legend(layer, view: LayerView) -> None:
     legend_col, stats_col = st.columns([3, 2])
     with legend_col:
         st.markdown("**Legend**")
+        config = {"color": st.column_config.TextColumn("", width="small")}
         if layer.kind == "categorical":
             table = view.legend[["color", "code", "label", "pct_area"]]
-            config = {"color": st.column_config.TextColumn("", width="small"), "code": "Code", "label": "Name",
-                      "pct_area": st.column_config.NumberColumn("Area (%)", format="%.1f")}
+            config.update(code="Code", label="Name",
+                          pct_area=st.column_config.NumberColumn("Area (%)", format="%.1f"))
         else:
             table = view.legend[["color", "label"]]
-            config = {"color": st.column_config.TextColumn("", width="small"), "label": "Value"}
+            config["label"] = "Value"
         swatch = table.style.map(lambda c: f"background-color: {c}; color: {c}", subset=["color"])
         st.dataframe(swatch, hide_index=True, column_config=config)
     with stats_col:

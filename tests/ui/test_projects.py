@@ -3,8 +3,14 @@ from pathlib import Path
 import pytest
 
 from app.services.project_io import load_yaml
-from app.services.projects import (ProjectError, create_config, create_project, default_config, free_config_name,
-                                   list_configs)
+from app.services.projects import (
+    ProjectError,
+    create_config,
+    create_project,
+    default_config,
+    free_config_name,
+    list_configs,
+)
 
 
 def touch(folder: Path, *names: str) -> None:

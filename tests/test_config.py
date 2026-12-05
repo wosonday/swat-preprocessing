@@ -9,7 +9,6 @@ from pydantic import ValidationError
 
 from swatprep.config import SWATPrepConfig
 
-
 # ---------------------------------------------------------------------------
 # Minimal valid config
 # ---------------------------------------------------------------------------

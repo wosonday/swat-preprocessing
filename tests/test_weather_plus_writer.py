@@ -19,12 +19,12 @@ from swatprep.writers.weather_plus import SWATPlusWeatherWriter
 
 
 def _make_cfg(stations_csv, data_dir, **kwargs) -> WeatherConfig:
-    defaults = dict(
-        stations=stations_csv,
-        data_dir=data_dir,
-        start=date(2000, 1, 1),
-        end=date(2000, 1, 10),
-    )
+    defaults = {
+        "stations": stations_csv,
+        "data_dir": data_dir,
+        "start": date(2000, 1, 1),
+        "end": date(2000, 1, 10),
+    }
     defaults.update(kwargs)
     return WeatherConfig(**defaults)
 

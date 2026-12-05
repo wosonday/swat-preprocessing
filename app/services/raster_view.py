@@ -81,7 +81,7 @@ def _labels(lookup: Path | None) -> dict[int, str]:
     if lookup is None or not lookup.is_file():
         return {}
     table = pd.read_csv(lookup)
-    return {int(code): str(label) for code, label in zip(table.iloc[:, 0], table.iloc[:, 1])}
+    return {int(code): str(label) for code, label in zip(table.iloc[:, 0], table.iloc[:, 1], strict=False)}
 
 
 def _stored(src, categorical: bool) -> tuple[int, int, dict[int, int], float, float] | None:
@@ -122,42 +122,37 @@ def _scan(src, categorical: bool, preview: np.ndarray) -> tuple[int, int, dict[i
     return total, valid, {}, float(preview[ok].min()), float(preview[ok].max())
 
 
-def render_layer(layer: Layer, max_px: int = 1024) -> LayerView:
-    """A PNG preview (longest side <= max_px) in Web Mercator with its bounds in degrees; never raises."""
-    import rasterio
-    from PIL import Image
-    from rasterio.enums import Resampling
-    from rasterio.warp import calculate_default_transform, reproject, transform_bounds
+def _read_layer_preview(src, max_px: int, resampling):
+    from rasterio.warp import calculate_default_transform, reproject
 
-    from swatprep.utils.raster import gdal_env
+    scale = max(src.width, src.height) / max_px
+    h, w = (max(1, round(src.height / scale)), max(1, round(src.width / scale))) if scale > 1 \
+        else (src.height, src.width)
+    small = src.read(1, out_shape=(h, w), resampling=resampling, masked=True).astype("float64").filled(np.nan)
+    small_transform = src.transform * src.transform.scale(src.width / w, src.height / h)
+    dst_transform, dw, dh = calculate_default_transform(src.crs, MAP_CRS, w, h, *src.bounds)
+    warped = np.full((dh, dw), np.nan)
+    reproject(small, warped, src_transform=small_transform, src_crs=src.crs, src_nodata=np.nan,
+              dst_transform=dst_transform, dst_crs=MAP_CRS, dst_nodata=np.nan, resampling=resampling)
+    return small, warped, dst_transform
 
-    categorical = layer.kind == "categorical"
-    resampling = Resampling.nearest if categorical else Resampling.bilinear
-    try:
-        with gdal_env(), rasterio.open(layer.path) as src:
-            if src.crs is None:
-                return LayerView(error=f"{layer.name}: layer has no CRS, so it cannot be placed on the map.")
-            scale = max(src.width, src.height) / max_px
-            h, w = (max(1, round(src.height / scale)), max(1, round(src.width / scale))) if scale > 1 \
-                else (src.height, src.width)
-            small = src.read(1, out_shape=(h, w), resampling=resampling, masked=True).astype("float64").filled(np.nan)
-            small_transform = src.transform * src.transform.scale(src.width / w, src.height / h)
-            dst_transform, dw, dh = calculate_default_transform(src.crs, MAP_CRS, w, h, *src.bounds)
-            warped = np.full((dh, dw), np.nan)
-            reproject(small, warped, src_transform=small_transform, src_crs=src.crs, src_nodata=np.nan,
-                      dst_transform=dst_transform, dst_crs=MAP_CRS, dst_nodata=np.nan, resampling=resampling)
-            stored = _stored(src, categorical)
-            total, valid, counts, lo, hi = stored or _scan(src, categorical, small)
-            approx = "≈ " if not stored and not categorical and (h, w) != (src.height, src.width) else ""
-            stats = {"CRS": src.crs.to_string(), "Pixel size": f"{src.res[0]:g} × {src.res[1]:g}",
-                     "Rows × columns": f"{src.height} × {src.width}",
-                     "NoData": f"{approx}{100 * (total - valid) / total:.1f}%" if total else "n/a"}
-    except Exception as exc:  # unreadable or corrupt file
-        return LayerView(error=f"{layer.name}: {exc}")
 
-    rgba = np.zeros((dh, dw, 4), dtype=np.uint8)
+def _read_layer_stats(src, categorical: bool, small: np.ndarray):
+    stored = _stored(src, categorical)
+    total, valid, counts, lo, hi = stored or _scan(src, categorical, small)
+    approx = "≈ " if not stored and not categorical and small.shape != (src.height, src.width) else ""
+    stats = {"CRS": src.crs.to_string(), "Pixel size": f"{src.res[0]:g} × {src.res[1]:g}",
+             "Rows × columns": f"{src.height} × {src.width}",
+             "NoData": f"{approx}{100 * (total - valid) / total:.1f}%" if total else "n/a"}
+    if not categorical and valid:
+        stats["Range"] = f"{approx}{lo:,.1f} – {hi:,.1f}"
+    return valid, counts, lo, hi, stats
+
+
+def _colorize_layer_preview(layer: Layer, warped: np.ndarray, valid: int, counts: dict, lo: float, hi: float):
+    rgba = np.zeros((*warped.shape, 4), dtype=np.uint8)
     ok = ~np.isnan(warped)
-    if categorical:
+    if layer.kind == "categorical":
         codes = sorted(counts)
         colors = {code: CATEGORIES[i % len(CATEGORIES)] for i, code in enumerate(codes)}
         for code, color in colors.items():
@@ -168,16 +163,41 @@ def render_layer(layer: Layer, max_px: int = 1024) -> LayerView:
     else:
         rgba[ok, :3] = _ramp(warped[ok], lo, hi)
         values = np.linspace(lo, hi, len(VIRIDIS)) if valid else []
-        legend = pd.DataFrame([[None, f"{v:,.1f}", c, None, None] for v, c in zip(values, VIRIDIS)],
+        legend = pd.DataFrame([[None, f"{v:,.1f}", c, None, None] for v, c in zip(values, VIRIDIS, strict=False)],
                               columns=LEGEND_COLUMNS)
-        if valid:
-            stats["Range"] = f"{approx}{lo:,.1f} – {hi:,.1f}"
     rgba[ok, 3] = 255
+    return rgba, legend
+
+
+def render_layer(layer: Layer, max_px: int = 1024) -> LayerView:
+    """A PNG preview (longest side <= max_px) in Web Mercator with its bounds in degrees; never raises."""
+    import rasterio
+    from PIL import Image
+    from rasterio.enums import Resampling
+    from rasterio.warp import transform_bounds
+
+    from swatprep.utils.raster import gdal_env
+
+    categorical = layer.kind == "categorical"
+    resampling = Resampling.nearest if categorical else Resampling.bilinear
+    try:
+        with gdal_env(), rasterio.open(layer.path) as src:
+            if src.crs is None:
+                return LayerView(error=f"{layer.name}: layer has no CRS, so it cannot be placed on the map.")
+            small, warped, dst_transform = _read_layer_preview(src, max_px, resampling)
+            valid, counts, lo, hi, stats = _read_layer_stats(src, categorical, small)
+    except Exception as exc:  # unreadable or corrupt file
+        return LayerView(error=f"{layer.name}: {exc}")
+
+    rgba, legend = _colorize_layer_preview(layer, warped, valid, counts, lo, hi)
     buffer = io.BytesIO()
     Image.fromarray(rgba, "RGBA").save(buffer, format="PNG")
+    dh, dw = warped.shape
     west = dst_transform.c
     north = dst_transform.f
-    bounds = transform_bounds(MAP_CRS, "EPSG:4326", west, north + dh * dst_transform.e, west + dw * dst_transform.a, north)
+    bounds = transform_bounds(
+        MAP_CRS, "EPSG:4326", west, north + dh * dst_transform.e, west + dw * dst_transform.a, north,
+    )
     return LayerView(buffer.getvalue(), tuple(bounds), legend, stats)
 
 

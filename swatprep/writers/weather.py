@@ -55,7 +55,9 @@ class WeatherWriter:
         tmax_wide = daily.get("tmax")
         tmin_wide = daily.get("tmin")
 
-        precip_stations = self.result.precip_stations if self.result.precip_stations is not None else self.result.stations
+        precip_stations = (
+            self.result.precip_stations if self.result.precip_stations is not None else self.result.stations
+        )
         temp_stations = self.result.temp_stations if self.result.temp_stations is not None else self.result.stations
 
         if precip_wide is not None:

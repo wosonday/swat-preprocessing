@@ -186,8 +186,7 @@ class StreamflowConverter:
             value_name=self.value_col,
         )
         long = long.rename(columns={self.date_col: self.date_col})
-        long = long.sort_values([self.station_id_col, self.date_col]).reset_index(drop=True)
-        return long
+        return long.sort_values([self.station_id_col, self.date_col]).reset_index(drop=True)
 
     # ------------------------------------------------------------------
     # Format B: per-station files
@@ -212,39 +211,38 @@ class StreamflowConverter:
         frames: list[pd.DataFrame] = []
         for fpath in files:
             station_id = fpath.stem   # GAUGE01 from GAUGE01.csv
-            try:
+            try:  # External CSV I/O & parse boundary
                 df = pd.read_csv(fpath, parse_dates=[self.date_col])
-                if self.src_value_col not in df.columns:
-                    # Try first non-date column as fallback
-                    data_cols = [c for c in df.columns if c != self.date_col]
-                    if data_cols:
-                        df = df.rename(columns={data_cols[0]: self.src_value_col})
-                    else:
-                        qa.append(QACheck(
-                            name=f"streamflow:{station_id}:no_value_col",
-                            status="warn",
-                            message=f"No value column in {fpath.name}",
-                        ))
-                        continue
-
-                sub = df[[self.date_col, self.src_value_col]].copy()
-                sub[self.station_id_col] = station_id
-                sub = sub.rename(columns={
-                    self.date_col: self.date_col,
-                    self.src_value_col: self.value_col,
-                })
-                frames.append(sub)
-                qa.append(QACheck(
-                    name=f"streamflow:{station_id}:ok",
-                    status="pass",
-                    message=f"{station_id}: {len(df)} rows loaded from {fpath.name}",
-                ))
             except Exception as exc:
                 qa.append(QACheck(
                     name=f"streamflow:{station_id}:error",
                     status="warn",
                     message=f"Could not read {fpath.name}: {exc}",
                 ))
+                continue
+
+            if self.src_value_col not in df.columns:
+                # Try first non-date column as fallback
+                data_cols = [c for c in df.columns if c != self.date_col]
+                if data_cols:
+                    df = df.rename(columns={data_cols[0]: self.src_value_col})
+                else:
+                    qa.append(QACheck(
+                        name=f"streamflow:{station_id}:no_value_col",
+                        status="warn",
+                        message=f"No value column in {fpath.name}",
+                    ))
+                    continue
+
+            sub = df[[self.date_col, self.src_value_col]].copy()
+            sub[self.station_id_col] = station_id
+            sub = sub.rename(columns={self.src_value_col: self.value_col})
+            frames.append(sub)
+            qa.append(QACheck(
+                name=f"streamflow:{station_id}:ok",
+                status="pass",
+                message=f"{station_id}: {len(df)} rows loaded from {fpath.name}",
+            ))
 
         if not frames:
             raise InputValidationError(
@@ -253,5 +251,4 @@ class StreamflowConverter:
 
         long = pd.concat(frames, ignore_index=True)
         long = long[[self.date_col, self.station_id_col, self.value_col]]
-        long = long.sort_values([self.station_id_col, self.date_col]).reset_index(drop=True)
-        return long
+        return long.sort_values([self.station_id_col, self.date_col]).reset_index(drop=True)

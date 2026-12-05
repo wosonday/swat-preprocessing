@@ -25,7 +25,8 @@ def explore(at, view="Streamflow"):
 
 def test_explore_opens_on_weather_instead_of_the_form(page):
     page.segmented_control(key="mode").set_value("Explore").run()
-    assert not page.exception and len(page.tabs) == 0
+    assert not page.exception
+    assert len(page.tabs) == 0
     assert page.segmented_control(key="explore_view").value == "Weather"
 
 
@@ -63,7 +64,8 @@ def test_back_to_configure_keeps_edits(page):
 
 def test_map_before_build_shows_the_boundary_and_stations(page):
     explore(page, "Map")
-    assert not page.exception and len(page.get("deck_gl_json_chart")) == 1
+    assert not page.exception
+    assert len(page.get("deck_gl_json_chart")) == 1
     assert page.selectbox(key="map_layer").options == ["No output raster yet"]
     assert page.checkbox(key="overlay_stations").value
     assert any("Run Build to add the DEM" in c.value for c in page.caption)
@@ -77,7 +79,8 @@ def test_add_and_remove_an_overlay(page, example_project):
     page.button(key="overlay_add").click().run()
     assert not page.exception
     saved = json.loads((project / ".swatprep" / "map_layers.json").read_text(encoding="utf-8"))
-    assert [Path(i["path"]).name for i in saved] == ["Q_stations.csv"] and saved[0]["crs"] == "EPSG:4326"
+    assert [Path(i["path"]).name for i in saved] == ["Q_stations.csv"]
+    assert saved[0]["crs"] == "EPSG:4326"
     assert page.checkbox(key="overlay_on::0").value
     assert "Q_stations.csv" in list(page.get("dataframe")[0].value["layer"])        # Extents table
     page.button(key="overlay_remove::0").click().run()

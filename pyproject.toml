@@ -29,6 +29,7 @@ geo = [
 dev = [
     "pytest>=7.0",
     "pytest-cov>=4.0",
+    "ruff>=0.8",
 ]
 
 app = [
@@ -52,3 +53,55 @@ app = ["pages/*.py", ".streamlit/config.toml", "assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+
+[tool.ruff.lint]
+select = [
+    "F", "E", "W", "I", "N", "UP", "B", "SIM", "RET", "PIE", "C4",
+    "BLE", "PT", "PLC2401", "PLC2403", "C901",
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.isort]
+combine-as-imports = true
+
+[tool.ruff.lint.per-file-ignores]
+# Streamlit's existing entry-point filename is part of the launch contract.
+"app/Home.py" = ["N999"]
+# Optional-library/driver probes report failures to the environment page.
+"app/services/environment.py" = ["BLE001"]
+# UI-facing loaders translate external data and processor failures into view errors.
+"app/services/explore_data.py" = ["BLE001"]
+"app/services/overlays.py" = ["BLE001"]
+"app/services/raster_view.py" = ["BLE001"]
+# The UI build/validate boundary captures unexpected failures with a traceback.
+"app/services/runner.py" = ["BLE001"]
+# Raw-file parsing and per-station isolation preserve independent conversion results.
+"swatprep/converters/climate.py" = ["BLE001"]
+"swatprep/converters/station_weather.py" = ["BLE001"]
+"swatprep/converters/streamflow.py" = ["BLE001"]
+# Per-raster I/O/fault-isolation boundaries emit QA instead of losing other domains.
+"swatprep/core/clip.py" = ["BLE001"]
+"swatprep/core/dem.py" = ["BLE001"]
+"swatprep/core/landuse.py" = ["BLE001"]
+"swatprep/core/soil.py" = ["BLE001"]
+# External boundary-file reads translate failure into an explicit QA warning.
+"swatprep/utils/raster.py" = ["BLE001"]
+# These harness suites also run with stdlib unittest; keep its assertion methods.
+"tests/test_guardrail_examples.py" = ["PT009"]
+"tests/test_harness_markdown.py" = ["PT009"]
+"tests/test_harness_routing.py" = ["PT009"]
+"tests/test_skill_routing.py" = ["PT009"]
+# Optional geospatial/NetCDF dependencies must be skipped before dependent imports.
+"tests/test_boundary_window.py" = ["E402"]
+"tests/test_clip_domain.py" = ["E402"]
+"tests/test_clip_outputs.py" = ["E402"]
+"tests/test_clip_reproject.py" = ["E402"]
+"tests/test_fill_sources.py" = ["E402"]
+"tests/test_raster_speed.py" = ["E402"]
+"tests/test_raster_utils.py" = ["E402"]

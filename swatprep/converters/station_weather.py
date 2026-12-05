@@ -23,6 +23,7 @@ import pandas as pd
 from ..core.weather import WeatherResult, compute_wgn_stats
 from ..errors import InputValidationError
 from ..qa import QACheck
+from ._swat_raw import is_swat_format, read_swat_pcp, read_swat_tmp
 
 
 class StationWeatherConverter:
@@ -69,10 +70,6 @@ class StationWeatherConverter:
         self.tmp_raw_suffix = tmp_raw_suffix
         self.no_data_value = no_data_value
 
-    # ------------------------------------------------------------------
-    # Public API
-    # ------------------------------------------------------------------
-
     def convert(self) -> WeatherResult:
         qa: list[QACheck] = []
         precip_stations_df: pd.DataFrame | None = None
@@ -109,10 +106,6 @@ class StationWeatherConverter:
             wgn_stats=wgn,
             qa=qa,
         )
-
-    # ------------------------------------------------------------------
-    # Master (metadata) reading
-    # ------------------------------------------------------------------
 
     def _read_master(self, path: Path, prefix: str, label: str, qa: list[QACheck]) -> pd.DataFrame:
         if not path.exists():
@@ -154,10 +147,6 @@ class StationWeatherConverter:
             message=f"{len(out)} station(s) loaded from {path.name} ({label})",
         ))
         return out
-
-    # ------------------------------------------------------------------
-    # Raw per-station file reading
-    # ------------------------------------------------------------------
 
     def _read_group(
         self,
@@ -231,19 +220,11 @@ class StationWeatherConverter:
 
     @staticmethod
     def _is_swat_format(raw_file: Path) -> bool:
-        """True if the file starts with an 8-digit YYYYMMDD date (SWAT Classic input)."""
-        try:
-            first_line = raw_file.open().readline().strip()
-            return len(first_line) == 8 and first_line.isdigit()
-        except OSError:
-            return False
+        return is_swat_format(raw_file)
 
     def _read_raw_file(self, raw_file: Path, variables: list[str]) -> pd.DataFrame:
         if self._is_swat_format(raw_file):
-            if variables == ["precip"]:
-                df = self._read_swat_pcp(raw_file)
-            else:
-                df = self._read_swat_tmp(raw_file)
+            df = self._read_swat_pcp(raw_file) if variables == ["precip"] else self._read_swat_tmp(raw_file)
         else:
             df = pd.read_csv(raw_file, parse_dates=["date"])
             missing = set(variables) - set(df.columns)
@@ -259,42 +240,8 @@ class StationWeatherConverter:
 
     @staticmethod
     def _read_swat_pcp(raw_file: Path) -> pd.DataFrame:
-        """SWAT Classic precip input: line 1 = YYYYMMDD, rest = one float per line."""
-        lines = raw_file.read_text(encoding="utf-8", errors="replace").strip().splitlines()
-        start_date = pd.to_datetime(lines[0].strip(), format="%Y%m%d")
-        values = []
-        for ln in lines[1:]:
-            ln = ln.strip()
-            if ln:
-                try:
-                    values.append(float(ln))
-                except ValueError:
-                    values.append(float("nan"))
-        dates = pd.date_range(start=start_date, periods=len(values), freq="D")
-        return pd.DataFrame({"date": dates, "precip": values})
+        return read_swat_pcp(raw_file)
 
     @staticmethod
     def _read_swat_tmp(raw_file: Path) -> pd.DataFrame:
-        """SWAT Classic temp input: line 1 = YYYYMMDD, rest = "tmin,tmax" per line."""
-        lines = raw_file.read_text(encoding="utf-8", errors="replace").strip().splitlines()
-        start_date = pd.to_datetime(lines[0].strip(), format="%Y%m%d")
-        tmax_vals: list[float] = []
-        tmin_vals: list[float] = []
-        for ln in lines[1:]:
-            ln = ln.strip()
-            if not ln:
-                continue
-            parts = ln.split(",")
-            if len(parts) >= 2:
-                try:
-                    tn, tx = float(parts[0].strip()), float(parts[1].strip())
-                except ValueError:
-                    tn = tx = float("nan")
-                tmin_vals.append(tn)
-                tmax_vals.append(tx)
-            else:
-                tmax_vals.append(float("nan"))
-                tmin_vals.append(float("nan"))
-        n = min(len(tmax_vals), len(tmin_vals))
-        dates = pd.date_range(start=start_date, periods=n, freq="D")
-        return pd.DataFrame({"date": dates, "tmax": tmax_vals[:n], "tmin": tmin_vals[:n]})
+        return read_swat_tmp(raw_file)

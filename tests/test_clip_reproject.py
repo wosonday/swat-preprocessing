@@ -12,8 +12,8 @@ import rasterio
 from rasterio.transform import from_origin
 from shapely.geometry import box
 
-from swatprep.core.clip import ClipProcessor, clip_into_output
 from swatprep.config import ClipItemConfig
+from swatprep.core.clip import ClipProcessor, clip_into_output
 from swatprep.utils.raster import clip_raster
 
 LON0, LAT0, PX = 105.0, 21.0, 0.001          # ~111 m x ~104 m cells, EPSG:4326
@@ -31,7 +31,8 @@ def _geo_tif(path, data, dtype="int16", nodata=0):
 @pytest.fixture
 def geo(tmp_dir):
     """100 x 100 geographic raster of class codes + boundary (EPSG:4326) inside it."""
-    codes = np.full((100, 100), 3, "int16"); codes[40:60, 40:60] = 7
+    codes = np.full((100, 100), 3, "int16")
+    codes[40:60, 40:60] = 7
     _geo_tif(tmp_dir / "lu.tif", codes)
     gpd.GeoDataFrame(geometry=[box(105.03, 20.93, 105.07, 20.97)], crs="EPSG:4326") \
         .to_file(tmp_dir / "b.geojson", driver="GeoJSON")
@@ -42,7 +43,8 @@ def test_clip_reprojects_to_dst_crs(geo):
     out = clip_raster(geo / "lu.tif", geo / "o.tif", geo / "b.geojson", dst_crs="EPSG:32648")
     with rasterio.open(out) as ds:
         assert ds.crs.to_epsg() == 32648
-        assert ds.res[0] > 1 and ds.res[1] > 1                    # metres, no longer degrees
+        assert ds.res[0] > 1                                    # metres, no longer degrees
+        assert ds.res[1] > 1
         assert 30 < ds.width < 80
 
 
@@ -64,7 +66,8 @@ def test_bilinear_interpolates_dem(geo):
                       dst_crs="EPSG:32648", resampling="bilinear")
     with rasterio.open(out) as ds:
         vals = ds.read(1)
-        assert len(np.unique(vals)) > 50 and vals.min() >= 0       # smooth values, no codes
+        assert len(np.unique(vals)) > 50                          # smooth values, no codes
+        assert vals.min() >= 0
 
 
 def test_resolution_sets_pixel_size(geo):
@@ -81,7 +84,8 @@ def test_mask_works_after_reprojection(geo):
                       mask=True, dst_crs="EPSG:32648")
     with rasterio.open(out) as ds:
         a = ds.read(1)
-        assert (a == 0).any() and (a == 3).any()
+        assert (a == 0).any()
+        assert (a == 3).any()
 
 
 def test_unknown_resampling_is_rejected(geo):
@@ -116,6 +120,7 @@ def test_clip_into_output_reprojects(geo):
 def test_build_outputs_are_in_project_crs(geo):
     """Geographic DEM / land use / soil rasters come out of build() in EPSG:32648."""
     import pandas as pd
+
     from swatprep.api import SWATPrepProject
     from swatprep.config import SWATPrepConfig
 

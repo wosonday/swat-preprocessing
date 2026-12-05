@@ -55,7 +55,7 @@ def _boundary(tmp_dir, n=N):
 # ---------------------------------------------------------------------------- overviews
 
 
-@pytest.mark.parametrize("size, expected", [((5000, 3000), [2, 4, 8, 16]), ((1024, 10), [2, 4]),
+@pytest.mark.parametrize(("size", "expected"), [((5000, 3000), [2, 4, 8, 16]), ((1024, 10), [2, 4]),
                                             ((300, 200), []), ((511, 511), [])])
 def test_overview_factors_stop_at_256_pixels(size, expected):
     assert overview_factors(*size) == expected
@@ -94,7 +94,8 @@ def test_clip_processor_adds_overviews_and_can_skip_them(tmp_dir):
     qa = ClipProcessor([on], boundary).run().qa
     ClipProcessor([off], boundary, overviews=False).run()
     with rasterio.open(on.dst) as a, rasterio.open(off.dst) as b:
-        assert a.overviews(1) == [2, 4] and b.overviews(1) == []
+        assert a.overviews(1) == [2, 4]
+        assert b.overviews(1) == []
     assert any(c.name == "overviews_added:on.tif" and c.status == "pass" for c in qa)
 
 
@@ -104,7 +105,8 @@ def test_up_to_date_raster_without_overviews_gets_them_without_reclipping(tmp_di
     ClipProcessor([item], boundary, overviews=False).run()     # an output from an older version
     qa = ClipProcessor([item], boundary).run().qa
     names = [c.name for c in qa]
-    assert "clip_skipped:out.tif" in names and "overviews_added:out.tif" in names
+    assert "clip_skipped:out.tif" in names
+    assert "overviews_added:out.tif" in names
     with rasterio.open(item.dst) as ds:
         assert ds.overviews(1) == [2, 4]
 
@@ -128,7 +130,8 @@ def test_build_adds_overviews_unless_switched_off(tmp_dir):
 
 def test_overviews_field_defaults_on_and_is_documented():
     field = ProjectConfig.model_fields["overviews"]
-    assert field.default is True and "map" in field.description
+    assert field.default is True
+    assert "map" in field.description
 
 
 def test_cli_clip_no_overviews(tmp_dir):
@@ -146,7 +149,7 @@ def test_cli_clip_no_overviews(tmp_dir):
 # ---------------------------------------------------------------------------- exact, faster scans
 
 
-@pytest.mark.parametrize("dtype, nodata", [("uint8", 0), ("int16", -32768), ("int32", -1)])
+@pytest.mark.parametrize(("dtype", "nodata"), [("uint8", 0), ("int16", -32768), ("int32", -1)])
 def test_class_counts_equal_numpy_unique(tmp_dir, dtype, nodata):
     rng = np.random.default_rng(0)
     data = rng.integers(1, 40, (300, 300)).astype(dtype)
@@ -157,7 +160,7 @@ def test_class_counts_equal_numpy_unique(tmp_dir, dtype, nodata):
     valid = data[data != nodata]
     codes, counts = np.unique(valid, return_counts=True)
     with rasterio.open(tif) as ds:
-        assert class_counts(ds, max_pixels=10_000) == dict(zip(codes.tolist(), counts.tolist()))
+        assert class_counts(ds, max_pixels=10_000) == dict(zip(codes.tolist(), counts.tolist(), strict=False))
         assert unique_codes(ds) == set(codes.tolist())
 
 
@@ -176,7 +179,8 @@ def test_masked_stats_ignore_nan_and_nodata(tmp_dir):
     with rasterio.open(_tif(tmp_dir / "s.tif", data, nodata=-9999)) as ds:
         vmin, vmax, mean, n = masked_stats(ds, max_pixels=30)
     valid = data[(data != -9999) & ~np.isnan(data)]
-    assert (vmin, vmax, n) == (2.0, 99.0, 98) and mean == pytest.approx(valid.mean())
+    assert (vmin, vmax, n) == (2.0, 99.0, 98)
+    assert mean == pytest.approx(valid.mean())
 
 
 def test_gdal_env_uses_all_cpus_unless_the_user_set_it(monkeypatch):
@@ -199,7 +203,8 @@ def test_store_stats_writes_gdal_statistics(tmp_dir):
     valid = data[data != -9999]
     with rasterio.open(tif) as ds:
         tags = ds.tags(1)
-    assert float(tags["STATISTICS_MINIMUM"]) == valid.min() and float(tags["STATISTICS_MAXIMUM"]) == valid.max()
+    assert float(tags["STATISTICS_MINIMUM"]) == valid.min()
+    assert float(tags["STATISTICS_MAXIMUM"]) == valid.max()
     assert float(tags["STATISTICS_MEAN"]) == pytest.approx(valid.mean())
     assert float(tags["STATISTICS_STDDEV"]) == pytest.approx(valid.std(), rel=1e-6)
     assert float(tags["STATISTICS_VALID_PERCENT"]) == pytest.approx(99.9)
@@ -222,4 +227,5 @@ def test_clipped_outputs_carry_statistics(tmp_dir):
     item = ClipItemConfig(src=src, dst=tmp_dir / "out.tif")
     ClipProcessor([item], boundary).run()
     with rasterio.open(item.dst) as ds:
-        assert CLASS_COUNTS_TAG in ds.tags(1) and "STATISTICS_MAXIMUM" in ds.tags(1)
+        assert CLASS_COUNTS_TAG in ds.tags(1)
+        assert "STATISTICS_MAXIMUM" in ds.tags(1)

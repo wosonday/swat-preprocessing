@@ -11,7 +11,12 @@ import rasterio
 from rasterio.transform import from_origin
 
 from swatprep.utils.raster import (
-    copy_raster, iter_strips, masked_stats, read_unique_codes, reclassify_raster, unique_codes,
+    copy_raster,
+    iter_strips,
+    masked_stats,
+    read_unique_codes,
+    reclassify_raster,
+    unique_codes,
 )
 
 
@@ -104,10 +109,13 @@ def test_unique_codes_streamed_excludes_nodata(tmp_dir):
 
 # --- clip_raster -----------------------------------------------------------------------
 
-try:
+import importlib.util
+
+_HAS_GEOPANDAS = importlib.util.find_spec("geopandas") is not None
+if _HAS_GEOPANDAS:
     import geopandas as gpd
     from shapely.geometry import Polygon, box
-except ImportError:                      # swatprep[geo] không đầy đủ: chỉ bỏ qua test clip
+else:
     gpd = None
 
 from swatprep.errors import InputValidationError
@@ -137,9 +145,11 @@ def test_clip_bbox_crops_expected_window(tmp_dir):
     out = clip_raster(raster, tmp_dir / "o" / "c.tif", b)
     with rasterio.open(out) as ds, rasterio.open(raster) as src:
         assert (ds.width, ds.height) == (4, 4)
-        assert ds.transform.c == 500060 and ds.transform.f == 1599910
+        assert ds.transform.c == 500060
+        assert ds.transform.f == 1599910
         assert np.array_equal(ds.read(1), src.read(1)[3:7, 2:6])
-        assert ds.nodata == src.nodata and ds.crs == src.crs
+        assert ds.nodata == src.nodata
+        assert ds.crs == src.crs
 
 
 @needs_geopandas
@@ -168,7 +178,8 @@ def test_clip_mask_sets_pixels_outside_polygon_to_nodata(tmp_dir):
     b = _boundary(tmp_dir, tri)
     with rasterio.open(clip_raster(raster, tmp_dir / "m.tif", b, mask=True)) as ds:
         d = ds.read(1)
-        assert d[0, 0] == 0 and d[-1, -1] != 0          # góc trên-trái ngoài, dưới-phải trong
+        assert d[0, 0] == 0                           # góc trên-trái ngoài, dưới-phải trong
+        assert d[-1, -1] != 0
     with rasterio.open(clip_raster(raster, tmp_dir / "n.tif", b)) as ds:
         assert (ds.read(1) != 0).all()                   # bbox crop: không che
 
@@ -184,6 +195,7 @@ def test_clip_outside_extent_raises(tmp_dir):
 @needs_geopandas
 def test_cli_clip_writes_cropped_raster(tmp_dir):
     from click.testing import CliRunner
+
     from swatprep.cli import main
 
     raster = _grid(tmp_dir)
@@ -198,12 +210,14 @@ def test_cli_clip_writes_cropped_raster(tmp_dir):
 @needs_geopandas
 def test_cli_clip_reports_non_overlapping_boundary(tmp_dir):
     from click.testing import CliRunner
+
     from swatprep.cli import main
 
     raster = _grid(tmp_dir)
     b = _boundary(tmp_dir, box(600000, 1700000, 600100, 1700100))
     res = CliRunner().invoke(main, ["clip", str(raster), str(b), str(tmp_dir / "x.tif")])
-    assert res.exit_code == 1 and "does not overlap" in res.output
+    assert res.exit_code == 1
+    assert "does not overlap" in res.output
 
 
 @needs_geopandas

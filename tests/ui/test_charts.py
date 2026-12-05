@@ -1,8 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from app.services.climatology import monthly_climatology, monthly_values
-from app.services.climatology import completeness
+from app.services.climatology import completeness, monthly_climatology, monthly_values
 from app.ui.charts import climatology_chart, completeness_heatmap, fdc_chart, hydrograph, weather_detail
 
 
@@ -44,9 +43,12 @@ def test_fdc_is_log_and_labels_quantiles():
 
 def test_climatology_chart_has_twelve_bars_with_year_labels():
     s = pd.Series(1.0, index=pd.date_range("2000-01-01", "2001-12-31"))
-    spec = climatology_chart({"Observed": monthly_climatology(monthly_values(s, "mean"))}, "Mean monthly flow").to_dict()
+    spec = climatology_chart(
+        {"Observed": monthly_climatology(monthly_values(s, "mean"))}, "Mean monthly flow",
+    ).to_dict()
     rows = next(iter(spec["datasets"].values()))
-    assert len(rows) == 12 and rows[0]["years"] == "2/2"
+    assert len(rows) == 12
+    assert rows[0]["years"] == "2/2"
 
 
 def test_climatology_chart_compares_observed_and_filled():
@@ -54,7 +56,8 @@ def test_climatology_chart_compares_observed_and_filled():
     clim = monthly_climatology(monthly_values(s, "sum"))
     spec = climatology_chart({"Observed": clim, "Filled": clim}, "Mean monthly total (mm)").to_dict()
     bars = spec["layer"][0]["encoding"]
-    assert bars["xOffset"]["field"] == "series" and bars["color"]["field"] == "series"
+    assert bars["xOffset"]["field"] == "series"
+    assert bars["color"]["field"] == "series"
     assert bars["color"]["scale"]["domain"] == ["Observed", "Filled"] == bars["xOffset"]["sort"]
     assert len(next(iter(spec["datasets"].values()))) == 24
 
@@ -65,7 +68,8 @@ def test_heatmap_encodes_station_month_and_missing_share():
     enc = spec["layer"][1]["encoding"]
     assert (enc["x"]["field"], enc["y"]["field"], enc["color"]["field"]) == ("period", "name", "pct_missing")
     rows = next(iter(spec["datasets"].values()))
-    assert rows[0]["name"] == "Station one" and rows[0]["days"] == "1/2 days missing"
+    assert rows[0]["name"] == "Station one"
+    assert rows[0]["days"] == "1/2 days missing"
 
 
 def test_weather_detail_shows_filled_points_and_remaining_gaps():

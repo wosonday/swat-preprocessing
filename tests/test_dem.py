@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import json
-
 import numpy as np
 import pytest
 
@@ -48,22 +46,15 @@ def test_missing_file_produces_fail_qa(tmp_dir):
     assert any(c.name == "dem_file_exists" for c in result.qa)
 
 
-def test_invalid_raster_produces_fail_qa(tmp_dir):
+def test_invalid_raster_produces_fail_qa(tmp_dir, monkeypatch):
     pytest.importorskip("rasterio")
     import swatprep.core.dem as mod
-    mod._HAS_RASTERIO = True
-    try:
-        dem = tmp_dir / "dem.tif"
-        dem.write_bytes(b"")
-        result = DEMPreprocessor(_make_cfg(dem)).run()
-        assert failures(result.qa)
-        assert any(c.name == "dem_raster_read_failed" for c in result.qa)
-    finally:
-        try:
-            import rasterio  # noqa: F401
-            mod._HAS_RASTERIO = True
-        except ImportError:
-            mod._HAS_RASTERIO = False
+    monkeypatch.setattr(mod, "_HAS_RASTERIO", True)
+    dem = tmp_dir / "dem.tif"
+    dem.write_bytes(b"")
+    result = DEMPreprocessor(_make_cfg(dem)).run()
+    assert failures(result.qa)
+    assert any(c.name == "dem_raster_read_failed" for c in result.qa)
 
 
 
@@ -72,32 +63,24 @@ def test_invalid_raster_produces_fail_qa(tmp_dir):
 # ---------------------------------------------------------------------------
 
 
-def test_no_rasterio_produces_warn_not_fail(tmp_dir):
+def test_no_rasterio_produces_warn_not_fail(tmp_dir, monkeypatch):
     import swatprep.core.dem as mod
-    original = mod._HAS_RASTERIO
-    try:
-        mod._HAS_RASTERIO = False
-        dem = tmp_dir / "dem.tif"
-        dem.write_bytes(b"")
-        result = DEMPreprocessor(_make_cfg(dem)).run()
-        assert not failures(result.qa)
-        assert result.crs is None
-        assert result.shape is None
-    finally:
-        mod._HAS_RASTERIO = original
+    monkeypatch.setattr(mod, "_HAS_RASTERIO", False)
+    dem = tmp_dir / "dem.tif"
+    dem.write_bytes(b"")
+    result = DEMPreprocessor(_make_cfg(dem)).run()
+    assert not failures(result.qa)
+    assert result.crs is None
+    assert result.shape is None
 
 
-def test_no_rasterio_result_has_correct_path(tmp_dir):
+def test_no_rasterio_result_has_correct_path(tmp_dir, monkeypatch):
     import swatprep.core.dem as mod
-    original = mod._HAS_RASTERIO
-    try:
-        mod._HAS_RASTERIO = False
-        dem = tmp_dir / "dem.tif"
-        dem.write_bytes(b"")
-        result = DEMPreprocessor(_make_cfg(dem)).run()
-        assert result.path == dem
-    finally:
-        mod._HAS_RASTERIO = original
+    monkeypatch.setattr(mod, "_HAS_RASTERIO", False)
+    dem = tmp_dir / "dem.tif"
+    dem.write_bytes(b"")
+    result = DEMPreprocessor(_make_cfg(dem)).run()
+    assert result.path == dem
 
 
 # ---------------------------------------------------------------------------
@@ -105,19 +88,15 @@ def test_no_rasterio_result_has_correct_path(tmp_dir):
 # ---------------------------------------------------------------------------
 
 
-def test_spatial_writer_creates_dem_info(tmp_dir):
-    from swatprep.writers.spatial import SpatialWriter
+def test_spatial_writer_creates_dem_info(tmp_dir, monkeypatch):
     import swatprep.core.dem as mod
+    from swatprep.writers.spatial import SpatialWriter
 
-    original = mod._HAS_RASTERIO
-    try:
-        mod._HAS_RASTERIO = False
-        dem = tmp_dir / "dem.tif"
-        dem.write_bytes(b"")
-        result = DEMPreprocessor(_make_cfg(dem)).run()
-        out = tmp_dir / "spatial_out"
-        written = SpatialWriter(result, out).write()
-        names = [p.name for p in written]
-        assert "dem_info.json" in names
-    finally:
-        mod._HAS_RASTERIO = original
+    monkeypatch.setattr(mod, "_HAS_RASTERIO", False)
+    dem = tmp_dir / "dem.tif"
+    dem.write_bytes(b"")
+    result = DEMPreprocessor(_make_cfg(dem)).run()
+    out = tmp_dir / "spatial_out"
+    written = SpatialWriter(result, out).write()
+    names = [p.name for p in written]
+    assert "dem_info.json" in names

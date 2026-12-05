@@ -8,7 +8,7 @@ Public API:
 
 from importlib.metadata import PackageNotFoundError, version
 
-from .api import SWATPrepProject, PrepareResult
+from .api import PrepareResult, SWATPrepProject
 from .config import SWATPrepConfig
 from .qa import QACheck
 

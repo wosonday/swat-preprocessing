@@ -55,86 +55,8 @@ class NetCDFFillSource:
             )
 
         with xr.open_dataset(cfg.path) as ds:
-            lat_n = _axis_name(ds, cfg.lat_name, _LAT_CANDIDATES, "lat_name")
-            lon_n = _axis_name(ds, cfg.lon_name, _LON_CANDIDATES, "lon_name")
-            time_n = _axis_name(ds, cfg.time_name, _TIME_CANDIDATES, "time_name")
-            missing = [n for v in variables if (n := cfg.var_map[v]) not in ds.data_vars]
-            if missing:
-                raise InputValidationError(
-                    f"NetCDF variable(s) not found: {', '.join(missing)}. "
-                    f"Available: {', '.join(ds.data_vars)}"
-                )
-            if ds[time_n].dtype.kind != "M":
-                raise InputValidationError(
-                    "NetCDF time axis uses a non-standard calendar; "
-                    "convert it to a standard (Gregorian) daily calendar first."
-                )
-
-            glat = np.asarray(ds[lat_n].values, float)
-            glon = np.asarray(ds[lon_n].values, float)
-            lats = stations["lat"].to_numpy(float)
-            lons = _match_lon(stations["lon"].to_numpy(float), glon)
-            ilat, ok_lat = _nearest(glat, lats)
-            ilon, ok_lon = _nearest(glon, lons)
-            ok = ok_lat & ok_lon
-            for sid in stations.index[~ok]:
-                qa.append(QACheck(
-                    name=f"netcdf_extract:{sid}:outside_grid", status="warn",
-                    message=f"{sid}: station is outside the NetCDF grid, no fill source",
-                ))
-            if not ok.any():
-                raise InputValidationError("No station lies inside the NetCDF grid.")
-
-            ids = list(stations.index[ok])
-            cands = [
-                _candidates(glat, glon, la, lo, i, j, cfg.search_radius)
-                for la, lo, i, j in zip(lats[ok], lons[ok], ilat[ok], ilon[ok])
-            ]
-            # Đọc MỘT lần hộp bao của mọi ô ứng viên (ít lần giải nén chunk),
-            # sau đó chọn ô từng trạm bằng NumPy.
-            rc = np.array([c for cs in cands for c in cs])
-            i0, j0 = int(rc[:, 0].min()), int(rc[:, 1].min())
-            box = {
-                lat_n: slice(i0, int(rc[:, 0].max()) + 1),
-                lon_n: slice(j0, int(rc[:, 1].max()) + 1),
-            }
-            slabs = {
-                v: ds[cfg.var_map[v]].isel(box).transpose(time_n, lat_n, lon_n).values
-                for v in variables
-            }
-            times = pd.DatetimeIndex(ds[time_n].values).normalize()
-
-            kept, cells = [], []
-            for sid, cs in zip(ids, cands):
-                cell = _first_valid(cs, slabs, i0, j0)
-                if cell is None:
-                    qa.append(QACheck(
-                        name=f"netcdf_extract:{sid}:no_valid_cell", status="warn",
-                        message=f"{sid}: no cell with data within {cfg.search_radius} "
-                                "cell(s) of the station, no fill source",
-                    ))
-                    continue
-                if cell != cs[0]:
-                    qa.append(QACheck(
-                        name=f"netcdf_extract:{sid}:neighbor_cell", status="warn",
-                        message=f"{sid}: nearest cell has no data; used cell "
-                                f"(lat={glat[cell[0]]:g}, lon={glon[cell[1]]:g}) instead",
-                        context={"nearest": [int(x) for x in cs[0]],
-                                 "used": [int(x) for x in cell]},
-                    ))
-                kept.append(sid)
-                cells.append(cell)
-            if not kept:
-                raise InputValidationError(
-                    "No station has a NetCDF cell with data; check the grid or search_radius."
-                )
-
-            daily: dict[str, pd.DataFrame] = {}
-            for var in variables:
-                arr = np.stack([slabs[var][:, i - i0, j - j0] for i, j in cells], axis=1)
-                df = pd.DataFrame(arr, index=times, columns=kept)
-                df = df[~df.index.duplicated(keep="first")]
-                daily[var] = df.reindex(index)
+            axes = self._resolve_axes(ds, variables)
+            daily, kept = self._extract_station_values(ds, stations, index, variables, axes, qa)
 
         qa.append(QACheck(
             name="netcdf_loaded", status="pass",
@@ -142,6 +64,102 @@ class NetCDFFillSource:
                     f"variables: {', '.join(variables)}",
         ))
         return daily, qa
+
+    def _resolve_axes(self, ds, variables):
+        cfg = self.cfg
+        lat_n = _axis_name(ds, cfg.lat_name, _LAT_CANDIDATES, "lat_name")
+        lon_n = _axis_name(ds, cfg.lon_name, _LON_CANDIDATES, "lon_name")
+        time_n = _axis_name(ds, cfg.time_name, _TIME_CANDIDATES, "time_name")
+        missing = [n for v in variables if (n := cfg.var_map[v]) not in ds.data_vars]
+        if missing:
+            raise InputValidationError(
+                f"NetCDF variable(s) not found: {', '.join(missing)}. "
+                f"Available: {', '.join(ds.data_vars)}"
+            )
+        if ds[time_n].dtype.kind != "M":
+            raise InputValidationError(
+                "NetCDF time axis uses a non-standard calendar; "
+                "convert it to a standard (Gregorian) daily calendar first."
+            )
+        return lat_n, lon_n, time_n
+
+    def _find_station_candidates(self, ds, stations, axes, qa):
+        lat_n, lon_n, _ = axes
+        glat = np.asarray(ds[lat_n].values, float)
+        glon = np.asarray(ds[lon_n].values, float)
+        lats = stations["lat"].to_numpy(float)
+        lons = _match_lon(stations["lon"].to_numpy(float), glon)
+        ilat, ok_lat = _nearest(glat, lats)
+        ilon, ok_lon = _nearest(glon, lons)
+        ok = ok_lat & ok_lon
+        for sid in stations.index[~ok]:
+            qa.append(QACheck(
+                name=f"netcdf_extract:{sid}:outside_grid", status="warn",
+                message=f"{sid}: station is outside the NetCDF grid, no fill source",
+            ))
+        if not ok.any():
+            raise InputValidationError("No station lies inside the NetCDF grid.")
+        ids = list(stations.index[ok])
+        cands = [
+            _candidates(glat, glon, la, lo, i, j, self.cfg.search_radius)
+            for la, lo, i, j in zip(lats[ok], lons[ok], ilat[ok], ilon[ok], strict=False)
+        ]
+        return glat, glon, ids, cands
+
+    def _select_time_window(self, ds, axes, variables, cands):
+        """Read one bounding box, retaining source history until daily reindexing."""
+        lat_n, lon_n, time_n = axes
+        rc = np.array([c for cs in cands for c in cs])
+        i0, j0 = int(rc[:, 0].min()), int(rc[:, 1].min())
+        box = {
+            lat_n: slice(i0, int(rc[:, 0].max()) + 1),
+            lon_n: slice(j0, int(rc[:, 1].max()) + 1),
+        }
+        slabs = {
+            v: ds[self.cfg.var_map[v]].isel(box).transpose(time_n, lat_n, lon_n).values
+            for v in variables
+        }
+        times = pd.DatetimeIndex(ds[time_n].values).normalize()
+        return slabs, times, i0, j0
+
+    def _select_valid_cells(self, ids, cands, glat, glon, slabs, i0, j0, qa):
+        kept, cells = [], []
+        for sid, cs in zip(ids, cands, strict=False):
+            cell = _first_valid(cs, slabs, i0, j0)
+            if cell is None:
+                qa.append(QACheck(
+                    name=f"netcdf_extract:{sid}:no_valid_cell", status="warn",
+                    message=f"{sid}: no cell with data within {self.cfg.search_radius} "
+                            "cell(s) of the station, no fill source",
+                ))
+                continue
+            if cell != cs[0]:
+                qa.append(QACheck(
+                    name=f"netcdf_extract:{sid}:neighbor_cell", status="warn",
+                    message=f"{sid}: nearest cell has no data; used cell "
+                            f"(lat={glat[cell[0]]:g}, lon={glon[cell[1]]:g}) instead",
+                    context={"nearest": [int(x) for x in cs[0]],
+                             "used": [int(x) for x in cell]},
+                ))
+            kept.append(sid)
+            cells.append(cell)
+        if not kept:
+            raise InputValidationError(
+                "No station has a NetCDF cell with data; check the grid or search_radius."
+            )
+        return kept, cells
+
+    def _extract_station_values(self, ds, stations, index, variables, axes, qa):
+        glat, glon, ids, cands = self._find_station_candidates(ds, stations, axes, qa)
+        slabs, times, i0, j0 = self._select_time_window(ds, axes, variables, cands)
+        kept, cells = self._select_valid_cells(ids, cands, glat, glon, slabs, i0, j0, qa)
+        daily: dict[str, pd.DataFrame] = {}
+        for var in variables:
+            arr = np.stack([slabs[var][:, i - i0, j - j0] for i, j in cells], axis=1)
+            df = pd.DataFrame(arr, index=times, columns=kept)
+            df = df[~df.index.duplicated(keep="first")]
+            daily[var] = df.reindex(index)
+        return daily, kept
 
 
 def _axis_name(ds, requested: str, candidates: tuple[str, ...], option: str) -> str:

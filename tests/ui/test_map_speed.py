@@ -52,7 +52,8 @@ def test_coordinates_are_rounded_to_six_decimals(detailed_basin):
     path, _ = detailed_basin
     view = read_overlay(path, project_crs="EPSG:32648")
     x, y = view.geojson["features"][0]["geometry"]["coordinates"][0][0]
-    assert x == round(x, 6) and y == round(y, 6)
+    assert x == round(x, 6)
+    assert y == round(y, 6)
 
 
 def test_outline_without_project_crs_is_simplified_in_utm(detailed_basin):
@@ -72,7 +73,8 @@ def test_deck_json_is_compact_and_equivalent(detailed_basin):
     path, _ = detailed_basin
     deck = layer_deck(None, read_overlay(path, project_crs="EPSG:32648").geojson, 0.8, "None")
     text = deck.to_json()
-    assert "\n" not in text and ", " not in text
+    assert "\n" not in text
+    assert ", " not in text
     assert json.loads(text) == json.loads(serialize(deck))      # same content as pydeck's indented JSON
     assert isinstance(deck, pdk.Deck)
 
@@ -96,9 +98,11 @@ def test_large_continuous_preview_reports_approximate_stats(tmp_path):
     tif = _tif(tmp_path / "dem.tif", data, -9999)
     add_overviews(tif, categorical=False)
     view = render_layer(Layer("DEM", tif, "continuous"), max_px=600)
-    assert view.stats["Range"].startswith("≈ ") and view.stats["NoData"].startswith("≈ ")
+    assert view.stats["Range"].startswith("≈ ")
+    assert view.stats["NoData"].startswith("≈ ")
     lo, hi = (float(v.replace(",", "")) for v in view.stats["Range"][2:].split(" – "))
-    assert lo == pytest.approx(0, abs=10) and hi == pytest.approx(4798, abs=10)
+    assert lo == pytest.approx(0, abs=10)
+    assert hi == pytest.approx(4798, abs=10)
 
 
 def test_large_categorical_legend_stays_exact(tmp_path):
@@ -108,7 +112,8 @@ def test_large_categorical_legend_stays_exact(tmp_path):
     tif = _tif(tmp_path / "lu.tif", data, 0)
     add_overviews(tif, categorical=True)
     legend = render_layer(Layer("Land use", tif, "categorical"), max_px=600).legend.set_index("code")
-    assert legend.loc[7, "pixels"] == 25 and legend.loc[1, "pixels"] == 2400 * 2400 - 26
+    assert legend.loc[7, "pixels"] == 25
+    assert legend.loc[1, "pixels"] == 2400 * 2400 - 26
 
 
 def test_preview_uses_statistics_stored_by_build(tmp_path):
@@ -118,7 +123,8 @@ def test_preview_uses_statistics_stored_by_build(tmp_path):
     with rasterio.open(tif, "r+") as ds:          # deliberately different from the pixels: proves they are read
         ds.update_tags(1, STATISTICS_MINIMUM="-5", STATISTICS_MAXIMUM="9000", STATISTICS_VALID_PERCENT="80")
     view = render_layer(Layer("DEM", tif, "continuous"), max_px=600)
-    assert view.stats["Range"] == "-5.0 – 9,000.0" and view.stats["NoData"] == "20.0%"
+    assert view.stats["Range"] == "-5.0 – 9,000.0"
+    assert view.stats["NoData"] == "20.0%"
 
 
 def test_preview_uses_class_counts_stored_by_build(tmp_path):
@@ -130,4 +136,5 @@ def test_preview_uses_class_counts_stored_by_build(tmp_path):
     with rasterio.open(tif, "r+") as ds:
         ds.update_tags(1, **{CLASS_COUNTS_TAG: json.dumps({"1": 9000, "4": 1000})})
     legend = render_layer(Layer("Land use", tif, "categorical")).legend.set_index("code")
-    assert legend.loc[4, "pixels"] == 1000 and legend.loc[1, "pct_area"] == pytest.approx(90)
+    assert legend.loc[4, "pixels"] == 1000
+    assert legend.loc[1, "pct_area"] == pytest.approx(90)

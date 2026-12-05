@@ -52,9 +52,11 @@ def test_run_in_build_fills_exports_and_builds_from_filled(make, tmp_dir):
     result = SWATPrepProject(make()).build()
     assert result.success
     p = _pcp(tmp_dir)
-    assert p[2] == pytest.approx(9.375) and p[4] == pytest.approx(7.5)   # ngày 3, 5 đã điền
+    assert p[2] == pytest.approx(9.375)                               # ngày 3, 5 đã điền
+    assert p[4] == pytest.approx(7.5)
     assert p[7] == -99.0                                                 # ngày 8: nguồn ngoài cũng thiếu
-    assert (tmp_dir / "filled" / "S1.csv").exists() and (tmp_dir / "filled" / "fill_report.csv").exists()
+    assert (tmp_dir / "filled" / "S1.csv").exists()
+    assert (tmp_dir / "filled" / "fill_report.csv").exists()
     assert any(c.name == "weather_fill_in_build" for c in result.qa_checks)
 
 

@@ -6,9 +6,8 @@ import importlib.util
 from pathlib import Path
 
 import pytest
-from pydantic import ValidationError
 
-from swatprep.api import SWATPrepProject, PrepareResult
+from swatprep.api import PrepareResult, SWATPrepProject
 from swatprep.config import SWATPrepConfig
 from swatprep.errors import ConfigError
 
@@ -41,30 +40,26 @@ def test_build_only_unknown_domain_raises(tmp_dir):
         project.build(only="nonexistent")
 
 
-def test_build_dem_without_rasterio_succeeds_with_warn(tmp_dir):
+def test_build_dem_without_rasterio_succeeds_with_warn(tmp_dir, monkeypatch):
     """DEM domain runs; without rasterio it emits a warn but not a failure."""
     import swatprep.core.dem as dem_mod
-    original = dem_mod._HAS_RASTERIO
-    try:
-        dem_mod._HAS_RASTERIO = False
-        output_dir = tmp_dir / "output"
-        dem_path = tmp_dir / "dem.tif"
-        dem_path.write_bytes(b"")
+    monkeypatch.setattr(dem_mod, "_HAS_RASTERIO", False)
+    output_dir = tmp_dir / "output"
+    dem_path = tmp_dir / "dem.tif"
+    dem_path.write_bytes(b"")
 
-        cfg = SWATPrepConfig.model_validate({
-            "project": {
-                "name": "t",
-                "crs": "EPSG:4326",
-                "output_dir": str(output_dir),
-            },
-            "dem": {"path": str(dem_path)},
-        })
-        result = SWATPrepProject(cfg).build(only="dem")
+    cfg = SWATPrepConfig.model_validate({
+        "project": {
+            "name": "t",
+            "crs": "EPSG:4326",
+            "output_dir": str(output_dir),
+        },
+        "dem": {"path": str(dem_path)},
+    })
+    result = SWATPrepProject(cfg).build(only="dem")
 
-        assert result.success            # warn is not a failure
-        assert result.warning_count > 0  # rasterio_missing warn was emitted
-    finally:
-        dem_mod._HAS_RASTERIO = original
+    assert result.success            # warn is not a failure
+    assert result.warning_count > 0  # rasterio_missing warn was emitted
 
 
 @pytest.mark.skipif(

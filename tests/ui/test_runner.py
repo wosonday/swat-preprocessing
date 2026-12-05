@@ -39,5 +39,6 @@ def test_build_example_end_to_end(example_project):
     result = runner.build(example_project)
     assert result.ok, result.error
     assert result.count("fail") == 0
-    assert result.manifest_path is not None and result.manifest_path.is_file()
+    assert result.manifest_path is not None
+    assert result.manifest_path.is_file()
     assert result.output_dir == example_project.parent / "output"

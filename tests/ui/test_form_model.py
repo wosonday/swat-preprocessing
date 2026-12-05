@@ -3,12 +3,18 @@ import pytest
 from app.services.form_layout import LAYOUT, SECTIONS, all_models, path_kind
 from app.services.form_model import field_spec, humanize
 from swatprep.config import (
-    DEMConfig, FillNetCDFConfig, ProjectConfig, StreamflowConfig, SWATPrepConfig, WeatherConfig, WeatherFillConfig,
+    DEMConfig,
+    FillNetCDFConfig,
+    ProjectConfig,
+    StreamflowConfig,
+    SWATPrepConfig,
+    WeatherConfig,
+    WeatherFillConfig,
 )
 
 
 @pytest.mark.parametrize(
-    "model,name,kind",
+    ("model", "name", "kind"),
     [
         (DEMConfig, "path", "path"),
         (ProjectConfig, "boundary", "path"),
@@ -37,12 +43,16 @@ def test_choice_values_and_default():
 def test_required_and_optional():
     assert field_spec(DEMConfig, "path").required
     resolution = field_spec(DEMConfig, "resolution")
-    assert not resolution.required and resolution.optional and resolution.default is None
+    assert not resolution.required
+    assert resolution.optional
+    assert resolution.default is None
 
 
 def test_number_bounds():
     resolution = field_spec(DEMConfig, "resolution")
-    assert resolution.min_value == 0 and resolution.exclusive_min and not resolution.integer
+    assert resolution.min_value == 0
+    assert resolution.exclusive_min
+    assert not resolution.integer
     radius = field_spec(FillNetCDFConfig, "search_radius")
     assert (radius.min_value, radius.max_value, radius.integer) == (0, 5, True)
     assert field_spec(WeatherFillConfig, "min_overlap_days").min_value == 0

@@ -105,102 +105,98 @@ class DEMPreprocessor:
 
         with ds:
             crs_str = str(ds.crs) if ds.crs else None
-            shape = (ds.height, ds.width)
-            resolution = ds.res
-            nodata = ds.nodata
-
-            # CRS checks
-            if crs_str is None:
-                qa.append(QACheck(
-                    name="dem_crs_missing",
-                    status="warn",
-                    message="DEM has no CRS defined -- reproject before use in SWAT.",
-                ))
-            elif self.project_crs and crs_str != self.project_crs and self.boundary is not None:
-                qa.append(QACheck(
-                    name="dem_crs_reprojected",
-                    status="pass",
-                    message=(
-                        "DEM CRS (" + crs_str + ") differs from project CRS (" + str(self.project_crs)
-                        + "); the clipped DEM in the output folder is reprojected to the project CRS."
-                    ),
-                    context={"dem_crs": crs_str, "project_crs": self.project_crs},
-                ))
-            elif self.project_crs and crs_str != self.project_crs:
-                qa.append(QACheck(
-                    name="dem_crs_mismatch",
-                    status="warn",
-                    message=(
-                        "DEM CRS (" + crs_str + ") differs from project CRS "
-                        "(" + str(self.project_crs) + "). Reprojection required."
-                    ),
-                    context={"dem_crs": crs_str, "project_crs": self.project_crs},
-                ))
-            else:
-                qa.append(QACheck(
-                    name="dem_crs",
-                    status="pass",
-                    message="DEM CRS: " + str(crs_str),
-                ))
-
-            # NoData check
-            if nodata is None:
-                qa.append(QACheck(
-                    name="dem_nodata_missing",
-                    status="warn",
-                    message="DEM has no NoData value set.",
-                ))
-
-            # Elevation statistics
-            window = resolve_window(ds, self.boundary, qa, "dem")
-            elev_min, elev_max, elev_mean, n_valid = masked_stats(ds, window=window)
-            if n_valid == 0:
-                qa.append(QACheck(
-                    name="dem_all_nodata",
-                    status="fail",
-                    message="DEM contains no valid (non-NoData) pixels.",
-                ))
-                return DEMResult(
-                    path=self.cfg.path, output_name=self.cfg.output_name,
-                    crs=crs_str, shape=shape,
-                    resolution=resolution, elevation_range=None,
-                    nodata=nodata, qa=qa,
-                )
-
-            if elev_min >= elev_max:
-                qa.append(QACheck(
-                    name="dem_flat",
-                    status="warn",
-                    message=(
-                        "DEM appears flat: min=" + str(round(elev_min, 1))
-                        + " max=" + str(round(elev_max, 1))
-                        + ". Verify the raster is correct."
-                    ),
-                    context={"elev_min": elev_min, "elev_max": elev_max},
-                ))
-            else:
-                qa.append(QACheck(
-                    name="dem_elevation_stats",
-                    status="pass",
-                    message=(
-                        "Elevation range: "
-                        + str(round(elev_min, 1)) + " -- " + str(round(elev_max, 1))
-                        + " m (mean " + str(round(elev_mean, 1)) + " m)"
-                    ),
-                    context={
-                        "elev_min": elev_min,
-                        "elev_max": elev_max,
-                        "elev_mean": elev_mean,
-                    },
-                ))
-
+            self._validate_dem_crs(crs_str, qa)
+            elevation_range = self._extract_dem_elevation(ds, qa)
             return DEMResult(
                 path=self.cfg.path,
                 output_name=self.cfg.output_name,
                 crs=crs_str,
-                shape=shape,
-                resolution=resolution,
-                elevation_range=(elev_min, elev_max),
-                nodata=nodata,
+                shape=(ds.height, ds.width),
+                resolution=ds.res,
+                elevation_range=elevation_range,
+                nodata=ds.nodata,
                 qa=qa,
             )
+
+    def _validate_dem_crs(self, crs_str: str | None, qa: list[QACheck]) -> None:
+        if crs_str is None:
+            qa.append(QACheck(
+                name="dem_crs_missing",
+                status="warn",
+                message="DEM has no CRS defined -- reproject before use in SWAT.",
+            ))
+        elif self.project_crs and crs_str != self.project_crs and self.boundary is not None:
+            qa.append(QACheck(
+                name="dem_crs_reprojected",
+                status="pass",
+                message=(
+                    "DEM CRS (" + crs_str + ") differs from project CRS (" + str(self.project_crs)
+                    + "); the clipped DEM in the output folder is reprojected to the project CRS."
+                ),
+                context={"dem_crs": crs_str, "project_crs": self.project_crs},
+            ))
+        elif self.project_crs and crs_str != self.project_crs:
+            qa.append(QACheck(
+                name="dem_crs_mismatch",
+                status="warn",
+                message=(
+                    "DEM CRS (" + crs_str + ") differs from project CRS "
+                    "(" + str(self.project_crs) + "). Reprojection required."
+                ),
+                context={"dem_crs": crs_str, "project_crs": self.project_crs},
+            ))
+        else:
+            qa.append(QACheck(
+                name="dem_crs",
+                status="pass",
+                message="DEM CRS: " + str(crs_str),
+            ))
+
+    def _extract_dem_elevation(self, ds, qa: list[QACheck]) -> tuple | None:
+        if ds.nodata is None:
+            qa.append(QACheck(
+                name="dem_nodata_missing",
+                status="warn",
+                message="DEM has no NoData value set.",
+            ))
+        window = resolve_window(ds, self.boundary, qa, "dem")
+        elev_min, elev_max, elev_mean, n_valid = masked_stats(ds, window=window)
+        if n_valid == 0:
+            qa.append(QACheck(
+                name="dem_all_nodata",
+                status="fail",
+                message="DEM contains no valid (non-NoData) pixels.",
+            ))
+            return None
+        self._append_dem_qa(elev_min, elev_max, elev_mean, qa)
+        return elev_min, elev_max
+
+    def _append_dem_qa(
+        self, elev_min: float, elev_max: float, elev_mean: float, qa: list[QACheck],
+    ) -> None:
+        if elev_min >= elev_max:
+            qa.append(QACheck(
+                name="dem_flat",
+                status="warn",
+                message=(
+                    "DEM appears flat: min=" + str(round(elev_min, 1))
+                    + " max=" + str(round(elev_max, 1))
+                    + ". Verify the raster is correct."
+                ),
+                context={"elev_min": elev_min, "elev_max": elev_max},
+            ))
+        else:
+            qa.append(QACheck(
+                name="dem_elevation_stats",
+                status="pass",
+                message=(
+                    "Elevation range: "
+                    + str(round(elev_min, 1)) + " -- " + str(round(elev_max, 1))
+                    + " m (mean " + str(round(elev_mean, 1)) + " m)"
+                ),
+                context={
+                    "elev_min": elev_min,
+                    "elev_max": elev_max,
+                    "elev_mean": elev_mean,
+                },
+            ))

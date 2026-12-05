@@ -40,10 +40,11 @@ def browse_dialog(target_key: str, roots: dict[str, Path], suffixes: tuple[str, 
         st.button(e.name, icon=":material/folder:", key=f"{target_key}::d::{e.name}",
                   on_click=_enter, args=(sub_key, (Path(sub) / e.name).as_posix()))
 
-    if pick in ("dir", "file_or_dir", "output"):
-        if st.button("Use this folder", type="primary", icon=":material/check:", key=f"{target_key}::here",
-                     on_click=_pick, args=(target_key, here)):
-            st.rerun()
+    if pick in ("dir", "file_or_dir", "output") and st.button(
+        "Use this folder", type="primary", icon=":material/check:", key=f"{target_key}::here",
+        on_click=_pick, args=(target_key, here),
+    ):
+        st.rerun()
     if pick == "dir" or pick == "output":
         return
 

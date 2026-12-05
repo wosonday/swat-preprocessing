@@ -6,6 +6,7 @@ is skipped with a warn QA check; lookup table validation still runs fully.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -175,15 +176,13 @@ class LandUsePreprocessor:
         return unmatched
 
 
-def _build_class_id_mapping(lookup: "pd.DataFrame", source_code_col: str) -> "dict[int, int]":
+def _build_class_id_mapping(lookup: pd.DataFrame, source_code_col: str) -> dict[int, int]:
     """Map source raster code → sequential 1-based SWAT class ID."""
     mapping: dict[int, int] = {}
     class_id = 1
-    for code in lookup[source_code_col].dropna():
-        try:
-            key = int(code)
-        except (ValueError, TypeError):
-            continue
+    numeric = pd.to_numeric(lookup[source_code_col], errors="coerce").dropna()
+    numeric = numeric[numeric.map(math.isfinite)]
+    for key in numeric.astype(int):
         if key not in mapping:
             mapping[key] = class_id
             class_id += 1

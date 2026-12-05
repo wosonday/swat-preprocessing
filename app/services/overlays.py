@@ -125,7 +125,7 @@ def _view(name: str, frame, project_crs: str | None) -> OverlayView:
     is_point = shown.geom_type.isin(["Point", "MultiPoint"])
     singles = shown[is_point].explode(index_parts=False)          # a MultiPoint becomes one row per point
     points = [{"position": [round(g.x, DECIMALS), round(g.y, DECIMALS)], "label": label}
-              for g, label in zip(singles.geometry, singles["label"])]
+              for g, label in zip(singles.geometry, singles["label"], strict=False)]
     others = frame[~is_point.to_numpy()]
     area = None
     polygons = frame[frame.geom_type.isin(["Polygon", "MultiPolygon"])]

@@ -26,4 +26,5 @@ def test_change_for_a_section_that_is_gone_is_ignored():
     st.session_state["f::weather.fill.csv.file_pattern"] = "{name}.csv"
     _on_change(cfg, "weather.fill.csv", spec, "f::weather.fill.csv.file_pattern")
     _on_change(cfg, "clip.0", spec, "f::weather.fill.csv.file_pattern")
-    assert "csv" not in cfg["weather"]["fill"] and "clip" not in cfg
+    assert "csv" not in cfg["weather"]["fill"]
+    assert "clip" not in cfg

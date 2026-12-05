@@ -30,9 +30,15 @@ def project(tmp_dir):
     """Rasters 10 x 10; basin = columns 2..5 / rows 3..6. Codes 5 (land) and 7 (soil) occur
     only inside the basin; codes 9 (land) and 8 (soil) only outside."""
     dem = np.fromfunction(lambda r, c: 100 * r + c + 1, (10, 10))
-    land = np.ones((10, 10)); land[3:7, 2:6] = 5; land[0, 0] = 9
-    soil = np.full((10, 10), 4); soil[3:7, 2:6] = 7; soil[0, 0] = 8
-    _tif(tmp_dir / "dem.tif", dem); _tif(tmp_dir / "lu.tif", land); _tif(tmp_dir / "so.tif", soil)
+    land = np.ones((10, 10))
+    land[3:7, 2:6] = 5
+    land[0, 0] = 9
+    soil = np.full((10, 10), 4)
+    soil[3:7, 2:6] = 7
+    soil[0, 0] = 8
+    _tif(tmp_dir / "dem.tif", dem)
+    _tif(tmp_dir / "lu.tif", land)
+    _tif(tmp_dir / "so.tif", soil)
     gpd.GeoDataFrame(geometry=[box(500061, 1599791, 500179, 1599909)], crs="EPSG:32648") \
         .to_file(tmp_dir / "b.geojson", driver="GeoJSON")
     pd.DataFrame({"code": [1, 5, 9], "swat_code": ["AGRL", "FRST", "URBN"],
@@ -82,7 +88,8 @@ def test_second_build_does_not_reclip_but_still_rebuilds_tables(project):
     SWATPrepProject(make()).build()
     again = SWATPrepProject(make()).build()
     names = [c.name for c in again.qa_checks]
-    assert "clip_skipped:dem_projected.tif" in names and "landuse_table_filtered" in names
+    assert "clip_skipped:dem_projected.tif" in names
+    assert "landuse_table_filtered" in names
 
 
 def test_custom_output_names(project):
@@ -90,4 +97,5 @@ def test_custom_output_names(project):
     cfg = make()
     cfg.dem.output_name, cfg.landuse.output_name = "dem_chu.tif", "lu_chu.tif"
     SWATPrepProject(cfg).build()
-    assert (out / "spatial" / "dem_chu.tif").exists() and (out / "landuse" / "lu_chu.tif").exists()
+    assert (out / "spatial" / "dem_chu.tif").exists()
+    assert (out / "landuse" / "lu_chu.tif").exists()

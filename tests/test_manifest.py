@@ -3,16 +3,11 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
-from datetime import date
 
-import pytest
-
-from swatprep.api import SWATPrepProject, PrepareResult
+from swatprep.api import SWATPrepProject
 from swatprep.config import SWATPrepConfig
-from swatprep.writers.manifest import write_manifest
 from swatprep.qa import QACheck
-
+from swatprep.writers.manifest import write_manifest
 
 # ---------------------------------------------------------------------------
 # write_manifest unit tests

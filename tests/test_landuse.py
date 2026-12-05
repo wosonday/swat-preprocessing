@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import numpy as np
 import pytest
 
@@ -95,34 +93,26 @@ def test_duplicate_codes_produce_warn_qa(tmp_dir):
 # ---------------------------------------------------------------------------
 
 
-def test_no_rasterio_produces_warn_and_none_codes(landuse_lookup_csv, tmp_dir):
+def test_no_rasterio_produces_warn_and_none_codes(landuse_lookup_csv, tmp_dir, monkeypatch):
     """Without rasterio, raster_codes is None and a warn QA check is emitted."""
     import swatprep.core.landuse as mod
-    original = mod._HAS_RASTERIO
-    try:
-        mod._HAS_RASTERIO = False
-        dummy_raster = tmp_dir / "lu.tif"
-        dummy_raster.write_bytes(b"")
-        cfg = _make_cfg(dummy_raster, landuse_lookup_csv)
-        result = LandUsePreprocessor(cfg).run()
-        assert result.raster_codes is None
-        assert any("rasterio" in c.name for c in result.qa)
-        assert not failures(result.qa)  # warn, not fail
-    finally:
-        mod._HAS_RASTERIO = original
+    monkeypatch.setattr(mod, "_HAS_RASTERIO", False)
+    dummy_raster = tmp_dir / "lu.tif"
+    dummy_raster.write_bytes(b"")
+    cfg = _make_cfg(dummy_raster, landuse_lookup_csv)
+    result = LandUsePreprocessor(cfg).run()
+    assert result.raster_codes is None
+    assert any("rasterio" in c.name for c in result.qa)
+    assert not failures(result.qa)  # warn, not fail
 
 
-def test_no_rasterio_unmatched_is_empty_set(landuse_lookup_csv, tmp_dir):
+def test_no_rasterio_unmatched_is_empty_set(landuse_lookup_csv, tmp_dir, monkeypatch):
     import swatprep.core.landuse as mod
-    original = mod._HAS_RASTERIO
-    try:
-        mod._HAS_RASTERIO = False
-        dummy_raster = tmp_dir / "lu.tif"
-        dummy_raster.write_bytes(b"")
-        result = LandUsePreprocessor(_make_cfg(dummy_raster, landuse_lookup_csv)).run()
-        assert result.unmatched_codes == set()
-    finally:
-        mod._HAS_RASTERIO = original
+    monkeypatch.setattr(mod, "_HAS_RASTERIO", False)
+    dummy_raster = tmp_dir / "lu.tif"
+    dummy_raster.write_bytes(b"")
+    result = LandUsePreprocessor(_make_cfg(dummy_raster, landuse_lookup_csv)).run()
+    assert result.unmatched_codes == set()
 
 
 # ---------------------------------------------------------------------------
@@ -130,24 +120,16 @@ def test_no_rasterio_unmatched_is_empty_set(landuse_lookup_csv, tmp_dir):
 # ---------------------------------------------------------------------------
 
 
-def test_landuse_writer_creates_lookup_csv(landuse_lookup_csv, tmp_dir):
-    from swatprep.writers.landuse import LandUseWriter
+def test_landuse_writer_creates_lookup_csv(landuse_lookup_csv, tmp_dir, monkeypatch):
     import swatprep.core.landuse as mod
-
-def test_landuse_writer_creates_lookup_csv(landuse_lookup_csv, tmp_dir):
     from swatprep.writers.landuse import LandUseWriter
-    import swatprep.core.landuse as mod
 
-    original = mod._HAS_RASTERIO
-    try:
-        mod._HAS_RASTERIO = False
-        dummy_raster = tmp_dir / "lu.tif"
-        dummy_raster.write_bytes(b"")
-        cfg = _make_cfg(dummy_raster, landuse_lookup_csv)
-        result = LandUsePreprocessor(cfg).run()
-        out = tmp_dir / "lu_out"
-        written = LandUseWriter(result, out).write()
-        names = [p.name for p in written]
-        assert "landuse_lookup.csv" in names
-    finally:
-        mod._HAS_RASTERIO = original
+    monkeypatch.setattr(mod, "_HAS_RASTERIO", False)
+    dummy_raster = tmp_dir / "lu.tif"
+    dummy_raster.write_bytes(b"")
+    cfg = _make_cfg(dummy_raster, landuse_lookup_csv)
+    result = LandUsePreprocessor(cfg).run()
+    out = tmp_dir / "lu_out"
+    written = LandUseWriter(result, out).write()
+    names = [p.name for p in written]
+    assert "landuse_lookup.csv" in names

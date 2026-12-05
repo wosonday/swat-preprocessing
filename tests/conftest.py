@@ -5,8 +5,8 @@ All fixtures use synthetic, minimal data — no real basin datasets required.
 
 from __future__ import annotations
 
-import textwrap
 import tempfile
+import textwrap
 from pathlib import Path
 
 import pytest

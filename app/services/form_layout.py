@@ -4,8 +4,19 @@ from __future__ import annotations
 from pydantic import BaseModel
 
 from swatprep.config import (
-    ClipItemConfig, DEMConfig, FillCSVConfig, FillNetCDFConfig, LandUseConfig, ProjectConfig, SoilConfig,
-    StreamflowConfig, SWATPrepConfig, WeatherConfig, WeatherFillConfig, WeatherSourceConfig, WeatherUnitsConfig,
+    ClipItemConfig,
+    DEMConfig,
+    FillCSVConfig,
+    FillNetCDFConfig,
+    LandUseConfig,
+    ProjectConfig,
+    SoilConfig,
+    StreamflowConfig,
+    SWATPrepConfig,
+    WeatherConfig,
+    WeatherFillConfig,
+    WeatherSourceConfig,
+    WeatherUnitsConfig,
 )
 
 # Field order per model. Every field of every config model must appear here (checked by tests).

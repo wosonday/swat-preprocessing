@@ -5,7 +5,8 @@ from app.services.crs_options import COMMON, check_crs, crs_label, crs_options
 def test_common_crs_come_first_then_all_epsg_projected():
     options = crs_options()
     assert list(options)[:len(COMMON)] == list(COMMON)
-    assert len(options) > 1000 and "EPSG:9210" in options        # VN-2000 / TM-3 105-45
+    assert len(options) > 1000
+    assert "EPSG:9210" in options                              # VN-2000 / TM-3 105-45
     assert "EPSG:4326" not in options                              # geographic, not projected
 
 
@@ -14,16 +15,14 @@ def test_label_shows_code_and_name():
     assert crs_label("+proj=utm +zone=48") == "+proj=utm +zone=48"
 
 
-def test_without_pyproj_only_common(monkeypatch):
+def test_without_pyproj_only_common(monkeypatch, request):
     def no_pyproj():
         raise ImportError("pyproj")
 
     monkeypatch.setattr(module, "_epsg_projected", no_pyproj)
     crs_options.cache_clear()
-    try:
-        assert crs_options() == COMMON
-    finally:
-        crs_options.cache_clear()
+    request.addfinalizer(crs_options.cache_clear)
+    assert crs_options() == COMMON
 
 
 def test_check_crs():

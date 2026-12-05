@@ -14,8 +14,10 @@ from app.services.raster_view import Layer, boundary_geojson, output_layers, ren
 
 
 def write_tif(path: Path, data: np.ndarray, nodata, crs="EPSG:32648") -> Path:
-    profile = dict(driver="GTiff", height=data.shape[0], width=data.shape[1], count=1, dtype=data.dtype.name,
-                   transform=from_origin(500000, 1600000, 30, 30), nodata=nodata, crs=crs)
+    profile = {
+        "driver": "GTiff", "height": data.shape[0], "width": data.shape[1], "count": 1, "dtype": data.dtype.name,
+        "transform": from_origin(500000, 1600000, 30, 30), "nodata": nodata, "crs": crs,
+    }
     with rasterio.open(path, "w", **profile) as dst:
         dst.write(data, 1)
     return path
@@ -39,8 +41,10 @@ def image(view) -> np.ndarray:
 def test_categorical_preview_is_small_and_transparent_at_nodata(landuse):
     view = render_layer(landuse, max_px=50)
     rgba = image(view)
-    assert view.error is None and max(rgba.shape[:2]) <= 60   # warping may add a few pixels
-    assert rgba[0, 0, 3] == 0 and rgba[-1, -1, 3] == 255
+    assert view.error is None
+    assert max(rgba.shape[:2]) <= 60                         # warping may add a few pixels
+    assert rgba[0, 0, 3] == 0
+    assert rgba[-1, -1, 3] == 255
 
 
 def test_bounds_are_the_raster_extent_in_degrees(landuse):
@@ -53,12 +57,15 @@ def test_legend_has_swat_names_and_full_resolution_areas(landuse):
     legend = render_layer(landuse, max_px=50).legend.set_index("code")
     assert list(legend["label"]) == ["AGRL", "FRST"]
     assert legend["pct_area"].sum() == pytest.approx(100)
-    assert legend.loc[1, "pixels"] == 100 * 100 - 10 * 10 and legend.loc[2, "pixels"] == 100 * 100
+    assert legend.loc[1, "pixels"] == 100 * 100 - 10 * 10
+    assert legend.loc[2, "pixels"] == 100 * 100
 
 
 def test_stats_report_nodata_share(landuse):
     stats = render_layer(landuse).stats
-    assert stats["NoData"] == "0.5%" and stats["Rows × columns"] == "100 × 200" and stats["CRS"] == "EPSG:32648"
+    assert stats["NoData"] == "0.5%"
+    assert stats["Rows × columns"] == "100 × 200"
+    assert stats["CRS"] == "EPSG:32648"
 
 
 def test_continuous_layer_has_a_five_step_legend(tmp_path):
@@ -71,7 +78,8 @@ def test_continuous_layer_has_a_five_step_legend(tmp_path):
 def test_layer_without_crs_is_an_error(tmp_path):
     tif = write_tif(tmp_path / "nocrs.tif", np.ones((5, 5), dtype="int16"), nodata=0, crs=None)
     view = render_layer(Layer("X", tif, "categorical"))
-    assert view.png is None and "no CRS" in view.error
+    assert view.png is None
+    assert "no CRS" in view.error
 
 
 def test_output_layers_lists_only_built_files(example_project):
@@ -85,6 +93,8 @@ def test_output_layers_lists_only_built_files(example_project):
 
 def test_boundary_geojson(example_project):
     geojson, error = boundary_geojson(example_project.parent / "data" / "boundary.geojson")
-    assert error is None and geojson["type"] == "FeatureCollection" and geojson["features"]
+    assert error is None
+    assert geojson["type"] == "FeatureCollection"
+    assert geojson["features"]
     assert boundary_geojson(None) == (None, None)
     assert boundary_geojson(example_project.parent / "missing.geojson")[1].startswith("Boundary not shown")

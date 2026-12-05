@@ -17,7 +17,8 @@ def home(monkeypatch):
 
 
 def test_projects_screen_when_nothing_is_open(home):
-    assert not home.exception and home.title[0].value == "Projects"
+    assert not home.exception
+    assert home.title[0].value == "Projects"
     assert [s.value for s in home.main.subheader] == ["Recent projects", "Open project folder", "New project"]
     assert home.text_input(key="home_open_dir").value == ""
 
@@ -42,7 +43,8 @@ def test_recent_project_opens(monkeypatch, example_project):
     at = AppTest.from_file(PAGE, default_timeout=60).run()
     assert "1 config" in at.markdown[0].value
     at.button(key="home_recent::0").click().run()
-    assert not at.exception and at.title[0].value == "ExampleBasin_2024"
+    assert not at.exception
+    assert at.title[0].value == "ExampleBasin_2024"
 
 
 def test_new_project_creates_folder_and_config(home, tmp_path):
@@ -60,7 +62,8 @@ def test_new_project_refuses_a_folder_with_a_config(home, example_project):
     shutil.copy(example_project, example_project.parent / "config.yaml")
     home.text_input(key="home_new_dir").set_value(str(example_project.parent))
     home.button(key="home_create").click().run()
-    assert home.title[0].value == "Projects" and "Open it instead" in home.error[0].value
+    assert home.title[0].value == "Projects"
+    assert "Open it instead" in home.error[0].value
 
 
 def test_default_config_and_switching(home, example_project, open_project):
@@ -75,7 +78,8 @@ def test_unsaved_changes_lock_switching(home, example_project, open_project):
     open_project(home, example_project.parent)
     home.selectbox(key="f::dem.resampling").select("cubic").run()
     assert home.selectbox(key="config_choice").disabled
-    assert home.button(key="change_project").disabled and home.button(key="new_config").disabled
+    assert home.button(key="change_project").disabled
+    assert home.button(key="new_config").disabled
     assert any("Save or discard your changes first" in c.value for c in home.sidebar.caption)
     home.button(key="save").click().run()
     assert not home.selectbox(key="config_choice").disabled

@@ -6,8 +6,6 @@ from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
 
-# from scipy.stats import false_discovery_control
-
 from .settings import Settings, load_settings
 
 PACKAGES = ("swatprep", "streamlit", "rasterio", "geopandas", "pandas", "xarray", "netcdf4")

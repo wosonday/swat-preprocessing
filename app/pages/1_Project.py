@@ -6,7 +6,6 @@ from pathlib import Path
 import streamlit as st
 
 from app.services import project_io, runner
-from swatprep.config import SWATPrepConfig
 from app.services.form_layout import SECTIONS
 from app.services.form_state import count_for, file_errors, schema_errors
 from app.services.projects import default_config, list_configs
@@ -20,12 +19,21 @@ from app.ui.projects_home import render_home
 from app.ui.results import render_result
 from app.ui.sections import render_project, render_section
 from app.ui.tabs import stable_tabs
+from swatprep.config import SWATPrepConfig
 
 ALL = "All configured"
 
 setup_page("Project · swatprep")
 settings = load_settings()
 state = st.session_state
+
+
+def _is_accessible_dir(path: Path | None) -> bool:
+    """Probe candidate roots without failing on inaccessible Windows drives."""
+    try:
+        return path is not None and path.is_dir()
+    except OSError:
+        return False
 
 
 def _roots(project_dir: Path | None) -> dict[str, Path]:
@@ -37,7 +45,7 @@ def _roots(project_dir: Path | None) -> dict[str, Path]:
     if os.name == "nt":
         for letter in string.ascii_uppercase:
             candidates[f"{letter}:"] = Path(f"{letter}:/")
-    return {name: p for name, p in candidates.items() if p is not None and p.is_dir()}
+    return {name: p for name, p in candidates.items() if _is_accessible_dir(p)}
 
 
 def _load(path: Path) -> None:
@@ -155,7 +163,7 @@ if mode == "Configure":
     tabs = stable_tabs(["project", *configured, "yaml"], labels, key="form_tabs")
     with tabs[0]:
         render_project(ctx)
-    for key, tab in zip(configured, tabs[1:-1]):
+    for key, tab in zip(configured, tabs[1:-1], strict=False):
         with tab:
             render_section(ctx, key)
     with tabs[-1]:

@@ -2,7 +2,13 @@ from datetime import date
 
 from app.services.form_model import field_spec
 from app.services.form_state import (
-    apply, count_for, file_errors, from_widget, new_config, schema_errors, to_widget,
+    apply,
+    count_for,
+    file_errors,
+    from_widget,
+    new_config,
+    schema_errors,
+    to_widget,
 )
 from app.services.project_io import load_yaml
 from swatprep.config import DEMConfig, FillNetCDFConfig, ProjectConfig, StreamflowConfig, WeatherConfig
@@ -61,14 +67,16 @@ def test_mapping_round_trip():
 
 def test_schema_errors_locations():
     errors = schema_errors({"project": {"name": "X"}, "dem": {}})
-    assert "project.crs" in errors and "dem.path" in errors
+    assert "project.crs" in errors
+    assert "dem.path" in errors
 
 
 def test_schema_errors_model_level_message():
     cfg = new_config("X", "EPSG:32648")
     cfg["weather"] = {"stations": "s.csv", "data_dir": "d", "start": "2001-01-01", "end": "2000-01-01"}
     errors = schema_errors(cfg)
-    assert "weather" in errors and "on or after" in errors["weather"]
+    assert "weather" in errors
+    assert "on or after" in errors["weather"]
 
 
 def test_example_config_is_valid(example_project):

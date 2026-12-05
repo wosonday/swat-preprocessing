@@ -51,8 +51,8 @@ def _is_model(tp: Any) -> bool:
 
 def _classify(tp: Any) -> tuple[Kind, dict]:
     origin = typing.get_origin(tp)
-    if tp is Path:
-        return "path", {}
+    if tp in (Path, bool, date, str):
+        return {Path: "path", bool: "bool", date: "date", str: "text"}[tp], {}
     if origin is Literal:
         return "choice", {"choices": tuple(typing.get_args(tp))}
     if origin is list:
@@ -65,14 +65,8 @@ def _classify(tp: Any) -> tuple[Kind, dict]:
             return "model_list", {"nested": item}
     if origin is dict and typing.get_args(tp) == (str, str):
         return "mapping", {}
-    if tp is bool:
-        return "bool", {}
     if tp in (int, float):
         return "number", {"integer": tp is int}
-    if tp is date:
-        return "date", {}
-    if tp is str:
-        return "text", {}
     if _is_model(tp):
         return "model", {"nested": tp}
     raise UnsupportedFieldError(f"No form input for type {tp!r}")

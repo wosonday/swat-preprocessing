@@ -3,7 +3,6 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-
 PAGE = str(Path(__file__).resolve().parents[2] / "app" / "pages" / "1_Project.py")
 
 
@@ -80,20 +79,24 @@ def test_schema_error_blocks_build_and_shows_on_field(page):
     page.selectbox(key="f::project.crs").set_value(None).run()
     page.button(key="build").click().run()
     _, action, result = page.session_state["last_run"]
-    assert action == "build" and not result.ok and "Fix 1 field" in result.error
+    assert action == "build"
+    assert not result.ok
+    assert "Fix 1 field" in result.error
     assert "Project (1)" in [t.label for t in page.tabs]
 
 
 def test_build_from_form(page, example_project):
     page.button(key="build").click().run()
     _, action, result = page.session_state["last_run"]
-    assert action == "build" and result.ok
+    assert action == "build"
+    assert result.ok
     assert (example_project.parent / "output" / "manifest.json").is_file()
 
 
 def test_crs_is_a_searchable_list(page):
     crs = page.selectbox(key="f::project.crs")
-    assert crs.value == "EPSG:32648" and len(crs.options) > 1000
+    assert crs.value == "EPSG:32648"
+    assert len(crs.options) > 1000
     assert crs.options[0] == "EPSG:32647 · WGS 84 / UTM zone 47N"
     crs.select("EPSG:3405").run()
     assert page.session_state["cfg"]["project"]["crs"] == "EPSG:3405"
@@ -107,7 +110,8 @@ def test_custom_crs_in_the_config_stays_selected(monkeypatch, example_project, o
     at = AppTest.from_file(PAGE, default_timeout=60).run()
     open_project(at, example_project.parent)
     crs = at.selectbox(key="f::project.crs")
-    assert crs.value == proj and crs.options[0] == proj
+    assert crs.value == proj
+    assert crs.options[0] == proj
     assert at.button(key="save").disabled
 
 
@@ -165,7 +169,8 @@ def test_empty_variable_map_still_has_its_columns(monkeypatch, example_project, 
     monkeypatch.setenv("SWATPREP_WORKSPACE", str(example_project.parent))
     at = open_project(AppTest.from_file(PAGE, default_timeout=60).run(), example_project.parent)
     table = next(e.value for e in at.get("dataframe") if e.key == "f::weather.fill.netcdf.var_map")
-    assert list(table.columns) == ["variable", "name"] and table.empty
+    assert list(table.columns) == ["variable", "name"]
+    assert table.empty
 
 
 def test_every_field_has_an_info_tooltip(page):
@@ -180,7 +185,8 @@ def test_show_help_writes_the_descriptions_under_the_fields(page):
 
     assert shown() == []
     page.toggle(key="show_help").set_value(True).run()
-    assert not page.exception and shown()
+    assert not page.exception
+    assert shown()
     assert any(m.value.startswith("Digital elevation model") for m in page.main.caption)   # section intro
     page.toggle(key="show_help").set_value(False).run()
     assert shown() == []

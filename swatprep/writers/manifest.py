@@ -81,7 +81,7 @@ def _write_qa_report(
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     lines: list[str] = [
         f"# QA Report — {project_name}",
-        f"",
+        "",
         f"Generated: {now}  ",
         f"Total checks: {len(all_qa)} "
         f"({sum(1 for c in all_qa if c.status=='pass')} pass, "
@@ -92,9 +92,9 @@ def _write_qa_report(
         "|--------|-------|---------|",
     ]
 
-    _ICON = {"pass": "✅", "warn": "⚠️", "fail": "❌"}
+    icons = {"pass": "✅", "warn": "⚠️", "fail": "❌"}
     for c in all_qa:
-        icon = _ICON.get(c.status, "?")
+        icon = icons.get(c.status, "?")
         # Escape pipe chars in message
         msg = c.message.replace("|", "\\|")
         lines.append(f"| {icon} {c.status} | `{c.name}` | {msg} |")

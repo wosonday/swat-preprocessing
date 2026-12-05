@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import date
-from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -13,19 +12,18 @@ from swatprep.core.weather import WeatherPreprocessor
 from swatprep.errors import InputValidationError
 from swatprep.qa import failures
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
 
 def _make_cfg(stations_csv, data_dir, **kwargs) -> WeatherConfig:
-    defaults = dict(
-        stations=stations_csv,
-        data_dir=data_dir,
-        start=date(2000, 1, 1),
-        end=date(2000, 1, 10),
-    )
+    defaults = {
+        "stations": stations_csv,
+        "data_dir": data_dir,
+        "start": date(2000, 1, 1),
+        "end": date(2000, 1, 10),
+    }
     defaults.update(kwargs)
     return WeatherConfig(**defaults)
 
@@ -184,6 +182,7 @@ def test_wgn_station_order_is_sorted_and_deterministic(tmp_dir):
     """compute_wgn_stats must not depend on set() iteration order -- station
     order should be alphabetically sorted and identical across repeated runs."""
     import textwrap
+
     from swatprep.core.weather import compute_wgn_stats
 
     sta = tmp_dir / "stations.csv"
@@ -314,6 +313,7 @@ def test_master_pcp_excludes_stations_with_no_written_data_file(weather_stations
 
 def test_split_source_loads_different_stations(tmp_dir):
     import textwrap
+
     from swatprep.config import WeatherSourceConfig
     from swatprep.writers.weather import WeatherWriter
 
@@ -395,7 +395,6 @@ def test_split_source_precip_only(tmp_dir):
 def test_file_pattern_by_name(tmp_dir):
     """file_pattern='{name}.csv' matches files by station name, not id."""
     import textwrap
-    from swatprep.config import WeatherSourceConfig
 
     sta = tmp_dir / "stations.csv"
     sta.write_text(textwrap.dedent("""\

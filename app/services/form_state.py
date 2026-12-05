@@ -16,21 +16,29 @@ def to_widget(spec: FieldSpec, raw: Any) -> Any:
     value = spec.default if raw is None else raw
     if spec.kind in ("path", "text"):
         return "" if value is None else str(value)
-    if spec.kind == "text_list":
-        return ", ".join(str(v) for v in value) if value else ""
-    if spec.kind == "multichoice":
-        return [str(v) for v in value] if value else []
     if spec.kind == "date":
-        if value is None or value == "":
-            return None
-        return value if isinstance(value, date) else date.fromisoformat(str(value))
+        return _parse_date(value)
     if spec.kind == "number":
         if value is None:
             return None
         return int(value) if spec.integer else float(value)
     if spec.kind == "choice":
         return None if value is None else str(value)
-    if spec.kind == "mapping":
+    return _format_collection(spec.kind, value)
+
+
+def _parse_date(value: Any) -> date | None:
+    if value is None or value == "":
+        return None
+    return value if isinstance(value, date) else date.fromisoformat(str(value))
+
+
+def _format_collection(kind: str, value: Any) -> Any:
+    if kind == "text_list":
+        return ", ".join(str(v) for v in value) if value else ""
+    if kind == "multichoice":
+        return [str(v) for v in value] if value else []
+    if kind == "mapping":
         return {str(k): str(v) for k, v in (value or {}).items()}
     return value  # bool
 
@@ -40,13 +48,17 @@ def from_widget(spec: FieldSpec, value: Any) -> Any:
     if spec.kind in ("path", "text"):
         return value.strip() or None if isinstance(value, str) else value
     if spec.kind == "text_list":
-        items = [v.strip() for v in (value or "").split(",") if v.strip()]
-        return items or None
+        return _parse_text_list(value)
     if spec.kind == "multichoice":
         return list(value) if value else None
     if spec.kind == "mapping":
         return dict(value) if value else None
     return value
+
+
+def _parse_text_list(value: Any) -> list[str] | None:
+    items = [v.strip() for v in (value or "").split(",") if v.strip()]
+    return items or None
 
 
 def apply(section: dict, spec: FieldSpec, widget_value: Any) -> None:

@@ -52,7 +52,7 @@ def climatology_chart(clims: dict[str, pd.DataFrame], title: str) -> alt.LayerCh
     df = pd.concat([c.assign(series=name) for name, c in clims.items()], ignore_index=True)
     df = df.assign(
         name=[MONTHS[m - 1] for m in df["month"]],
-        years=[f"{v}/{n}" for v, n in zip(df["n_valid"], df["n_years"])],
+        years=[f"{v}/{n}" for v, n in zip(df["n_valid"], df["n_years"], strict=False)],
         label_y=df["mean"].fillna(0),
     )
     x = alt.X("name:N", sort=MONTHS, title=None, axis=alt.Axis(labelAngle=0))
@@ -73,7 +73,8 @@ def climatology_chart(clims: dict[str, pd.DataFrame], title: str) -> alt.LayerCh
 def completeness_heatmap(table: pd.DataFrame, names: dict[str, str] | None = None) -> alt.LayerChart:
     """Station × month cells: faint grey when complete, orange to red by the share of missing days."""
     df = table.assign(name=[(names or {}).get(s, s) for s in table["station"]],
-                      days=[f"{m}/{n} days missing" for m, n in zip(table["n_missing"], table["n_days"])])
+                      days=[f"{m}/{n} days missing"
+                            for m, n in zip(table["n_missing"], table["n_days"], strict=False)])
     january = "substring(datum.value, 5, 7) == '01' ? substring(datum.value, 0, 4) : ''"
     x = alt.X("period:O", title=None, axis=alt.Axis(labelExpr=january, labelAngle=0, ticks=False))
     y = alt.Y("name:N", title=None, sort=None)

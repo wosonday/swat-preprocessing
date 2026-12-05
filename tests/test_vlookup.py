@@ -23,9 +23,12 @@ def _tif(path, data):
 
 @pytest.fixture
 def make(tmp_dir):
-    lu = np.full((4, 4), 10); lu[0, 0] = 50
-    so = np.full((4, 4), 7); so[0, 0] = 5
-    _tif(tmp_dir / "lu.tif", lu); _tif(tmp_dir / "so.tif", so)
+    lu = np.full((4, 4), 10)
+    lu[0, 0] = 50
+    so = np.full((4, 4), 7)
+    so[0, 0] = 5
+    _tif(tmp_dir / "lu.tif", lu)
+    _tif(tmp_dir / "so.tif", so)
     pd.DataFrame({"ID": [50, 10, 10, 80], "CODE": ["URBN", "FRST", "AGRL", "WATR"]}) \
         .to_csv(tmp_dir / "lu.csv", index=False)                       # 10 bị lặp, 80 không có trong raster
     pd.DataFrame({"SOIL_ID": [7, 5, 5], "SNAM": ["B", "A", "A2"], "HYDGRP": ["B", "A", "A"],
@@ -84,7 +87,7 @@ def test_soil_without_snam_column_raw_format_warns_and_skips(make, tmp_dir):
     assert any(c.name == "soil_vlookup_skipped" for c in result.qa_checks)
 
 
-@pytest.mark.parametrize("target,header", [("swat", "SEQN"), ("swatplus", "SOIL_ID")])
+@pytest.mark.parametrize(("target", "header"), [("swat", "SEQN"), ("swatplus", "SOIL_ID")])
 @pytest.mark.parametrize("source_key", ["soil_id", "SEQN"])
 def test_soil_lookup_header_follows_target_not_source_key(make, tmp_dir, target, header, source_key):
     src = tmp_dir / "so.csv"
