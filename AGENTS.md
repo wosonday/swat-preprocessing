@@ -191,13 +191,14 @@ Run these before claiming work is complete:
 
 ```bash
 uv sync --extra geo --extra app --extra dev
+uv run ruff check swatprep app tests
 uv run python -m pytest -q
 uv run python -m compileall swatprep app tests scripts
 python -B scripts/lint_harness.py
 uv build
 ```
 
-Current baseline (v0.9.0): `uv run python -m pytest -q` passes with **521** library/app tests plus **104** harness lint tests (**625** total).
+Current baseline (v0.9.0): `uv run python -m pytest -q` passes with **522** library/app tests plus **104** harness lint tests (**626** total).
 Use `python -m pytest`, not bare `pytest`, so a missing dev install fails loudly.
 
 When a field is added to `swatprep/config.py`, declare it as `Field(..., description="...")` (English, 1-3

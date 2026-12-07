@@ -140,16 +140,15 @@ def render_field(ctx: FormContext, model: type[BaseModel], name: str, section_pa
         st.session_state[key] = to_widget(spec, section.get(name))
     common = {"key": key, "on_change": _on_change, "args": (ctx.cfg, section_path, spec, key), "help": spec.help}
     if spec.kind == "path":
-        _render_path(ctx, model, spec, common)
+        _render_path(ctx, model, spec, section_path, common)
     else:
         _render_input(spec, path, common)
     help_caption(spec.help)
     _error(ctx, path)
 
 
-def _render_path(ctx: FormContext, model: type[BaseModel], spec: FieldSpec, common: dict) -> None:
+def _render_path(ctx: FormContext, model: type[BaseModel], spec: FieldSpec, section_path: str, common: dict) -> None:
     key = common["key"]
-    section_path = common["args"][1]
     section = section_at(ctx.cfg, section_path)
     kind = path_kind(model, spec.name)
     col_in, col_btn = st.columns([5, 1], vertical_alignment="bottom")

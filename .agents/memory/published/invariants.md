@@ -7,3 +7,5 @@ Binding invariants from `AGENTS.md` and `SYSTEM_DESIGN.md`:
 - Config paths loaded from YAML must resolve relative to the config file's directory, never the process working directory.
 - Every field added to `swatprep/config.py` must declare `Field(..., description="...")` (1–3 English sentences) and appear in `LAYOUT` inside `app/services/form_layout.py` (`tests/ui/test_form_model.py` enforces this).
 - Never claim SWAT/SWAT+ file compatibility beyond what tests cover; never commit secrets, `.env`, or local `/data/` inputs.
+- Keep every `.py` file under `swatprep/` and `app/` `< 10,500` bytes (below the ~10,950-byte Windows linter truncation limit), pass `uv run ruff check swatprep app tests` with 0 errors, keep `tests/` free of `try` blocks, and keep `app/services/` free of `streamlit` imports.
+- `swatprep/config.py` must continue re-exporting all 13 `*Config` classes via `__all__` from `_config_{spatial,fill,weather}.py`.
